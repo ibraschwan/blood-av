@@ -97,7 +97,8 @@ Memory is higher too, because each core holds a chunk of input and output:
 ## Build and test
 
 ```sh
-blood build -o bav --release --opt 3 --lto full   # Blood 0.0.23; needs network once for pkg/flac
+blood pkg fetch                                  # once: downloads and verifies pkg/flac (Blood 0.0.23)
+blood build -o bav --release --opt 3 --lto full
 blood test                                       # unit tests (src/av_tests.blood)
 python3 tests/test_av.py                         # 384 checks against ffmpeg (needs ffmpeg)
 sh examples/run-examples.sh                      # the examples below, output in examples/output.txt
