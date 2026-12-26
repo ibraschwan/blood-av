@@ -1,0 +1,142 @@
+# blood-av
+
+`bav` is a small media converter written in [Blood](https://github.com/anomalyco/blood). It takes ffmpeg's command line for a useful subset of ffmpeg's work, gives the same output, and splits long files across every core.
+
+```sh
+bav -i talk.flac -ar 48000 -ac 1 talk.wav
+bav -ss 30 -t 10 -i song.wav -af "afade=t=in:d=1,volume=-3dB" clip.flac
+bav -i song.wav -af volumedetect -f null -
+bav -i clip.y4m -vf "crop=640:360:0:0,hflip,scale=320:180" small.y4m
+```
+
+`bav` is not a replacement for ffmpeg. It covers PCM WAV, FLAC and uncompressed Y4M video. For the cases below, its output matches ffmpeg 9.0.2's sample for sample. On a 1-hour stereo file it was 1.1–3.1× faster than ffmpeg in 11 of the 13 measured cases, and level with or slower than it in the other two (see [Speed](#speed)).
+
+## What it does
+
+| | |
+|---|---|
+| Input | WAV: PCM u8, s16, s24, s32, float32, float64, including `WAVE_FORMAT_EXTENSIBLE`. FLAC: decoded with Blood's `pkg/flac`. Y4M: 4:2:0, 4:2:2, 4:4:4 and mono. |
+| Output | WAV (`.wav`), FLAC (`.flac`), raw PCM (`-f s16le`, `u8`, `s24le`, `s32le`, `f32le`, `f64le`), Y4M (`.y4m`), no output (`-f null -`). `-` or `pipe:` writes to stdout. |
+| Audio codecs | `-c:a pcm_u8`, `pcm_s16le`, `pcm_s24le`, `pcm_s32le`, `pcm_f32le`, `pcm_f64le`, `flac`. `-sample_fmt s16`/`s32` selects the FLAC bit depth. |
+| Audio options | `-ss` and `-t` before `-i` (input trim) or after it (output trim), `-ar RATE`, `-ac 1`/`-ac 2`. |
+| Audio filters (`-af`) | `volume` (a factor or dB; `precision=fixed\|float\|double`), `afade` (`t`, `st`, `d`, `ss`, `ns`, all 15 curves, `silence`, `unity`), `volumedetect`, `anull`. |
+| Video filters (`-vf`) | `crop`, `hflip`, `vflip`, `scale=W:H[:flags=bilinear\|neighbor]`, `null`. `-frames:v N` stops after N frames. |
+| Other | `-y`, `-n`, `-v`/`-loglevel`, `-hide_banner`, `-nostdin`, `-nostats` (ignored), `bav -i FILE` prints ffmpeg's `Input #0` summary. |
+
+## Matching ffmpeg
+
+`tests/test_av.py` runs ffmpeg and `bav` on the same inputs with the same arguments and compares the decoded results: 384 checks, all passing against ffmpeg 9.0.2 on arm64. The exact-match cases are:
+
+- **Conversions:** every conversion between the six sample formats.
+- **Trims:** input and output `-ss`/`-t`.
+- **Filters:** `volume` at all three precisions, `afade`, mono↔stereo mixing, and `volumedetect`'s report.
+- **FLAC:** decoding, and the bit depth the encoder picks.
+- **Video:** `crop`, `hflip`, `vflip` and `-frames:v`.
+
+Getting there meant copying several ffmpeg details that its documentation doesn't spell out:
+
+- **Packets.** The WAV demuxer reads packets of the largest power of two at or below a tenth of a second (4096 frames at 44.1 or 48 kHz). For float to 16-bit conversion, ffmpeg's arm64 NEON path rounds half up on the first `frames & ~15` frames of each packet, while the C path rounds half to even on the rest. `bav` uses the same packet grid, so the same samples land in the same path.
+- **Planar float to 16-bit.** After a channel remix or a resample, ffmpeg truncates instead of rounding (`sat16(trunc(x·2³¹) >> 16)`).
+- **Remix internals.** The remix format follows ffmpeg's: s16 when input and output are both 16-bit or less. The coefficients are ½ for a mixdown to integer output and 1/√2 otherwise.
+- **Fused multiply-add.** ffmpeg's compiler fuses `a*b + c` in a few places. `bav` emulates the fused rounding (Dekker products and Knuth sums) so that `afade`'s `ipar` and `esin` curves match bit for bit in f64.
+- **Format negotiation.** `volume` and `afade` work in the format ffmpeg's negotiation picks, so integer and float rounding happen at the same points.
+
+### Where it differs
+
+**Algorithms:**
+- **Resampling** uses `bav`'s own polyphase windowed-sinc filter: Kaiser window, β = 9, 32 taps at the narrower rate. Its output is not ffmpeg's. Measured against an ideal sine, its SNR is within 0.1 dB of ffmpeg's at 44.1→48, 22.05, 8 and 96 kHz, and 2.7 dB below at 44.1→32 kHz (93.8 vs 96.5 dB). Output length matches.
+- **Scaling** samples pixel centres (bilinear, or nearest neighbour). Compared with ffmpeg's `swscale`, the test keeps it above 30 dB PSNR for bilinear and 25 dB for nearest neighbour.
+
+**Exactness:**
+- **f64 `afade`** with the `qsin`, `hsin`, `exp` and `log` curves can differ from ffmpeg in the last bit (at most about 3×10⁻¹⁶). Those curves call the platform's `sin`/`exp`/`log`.
+- **FLAC encoding** uses Blood's encoder. Files decode to the same PCM with the same STREAMINFO MD5, but the compressed bytes differ.
+
+**Formats:**
+- **WAV output** has no `LIST` chunk.
+- **Y4M output** carries no `X` parameters.
+- **Not supported:**
+  - other codecs and containers;
+  - more than two channels through `-ac`;
+  - `-ss`/`-t` on video;
+  - Y4M frame headers with parameters, which are read but processed on one core.
+- **Decoding** does not verify the FLAC MD5, as ffmpeg doesn't by default.
+
+## Speed
+
+Measured with `benchmarks/run`, 10 interleaved rounds after a warm-up run. Every output was checked against ffmpeg's (see the method in `benchmarks/run`). Inputs are 1 hour of 44.1 kHz stereo and 20 s of 720p video, on an Apple M5 (4 performance + 6 efficiency cores) shared with other work. Full tables, CPU time and memory: [`benchmarks/results/latest.md`](benchmarks/results/latest.md).
+
+| case (1 h stereo / 20 s 720p) | ffmpeg | bav | bav, 1 thread | bav vs ffmpeg |
+|---|---:|---:|---:|---:|
+| s16 → f32 WAV | 500 ms | 288 ms | 796 ms | 1.74× faster |
+| f32 → s16 WAV (dither-free, ffmpeg's NEON rounding) | 354 ms | 281 ms | 891 ms | 1.26× faster |
+| volume=0.5 | 461 ms | 308 ms | 1.22 s | 1.50× faster |
+| afade in 5 s + out 10 s | 351 ms | 376 ms | 530 ms | 1.07× slower |
+| stereo → mono (-ac 1) | 410 ms | 149 ms | 560 ms | 2.76× faster |
+| 44.1 → 48 kHz (-ar 48000) | 1.26 s | 491 ms | 2.56 s | 2.56× faster |
+| FLAC → WAV | 647 ms | 441 ms | 1.86 s | 1.47× faster |
+| FLAC → 48 kHz WAV | 1.34 s | 799 ms | 3.99 s | 1.67× faster |
+| WAV → FLAC | 3.75 s | 1.63 s | 4.47 s | 2.30× faster |
+| volumedetect, -f null | 335 ms | 110 ms | 410 ms | 3.06× faster |
+| Y4M crop=640:360:0:0 | 74 ms | 66 ms | 91 ms | 1.12× faster |
+| Y4M hflip | 181 ms | 232 ms | 181 ms | 1.29× slower |
+| Y4M scale=640:360 (bilinear) | 112 ms | 89 ms | 251 ms | 1.25× faster |
+
+Median wall time. The machine's load average was about 6.5 during the run, and single runs of the shortest cases vary by 2× or more: in a later spot check (three runs each), `bav` took 140–190 ms for `afade` and 170–210 ms for `hflip` (ffmpeg: 351 and 181 ms in the table), so treat those two rows as a tie.
+
+`bav` splits a file into chunks (on ffmpeg's packet grid, so results don't depend on the split) and runs them on all cores. For PCM, WAV and Y4M output, each chunk writes its bytes straight to their final place in the file.
+
+ffmpeg processes each stream in order: its demuxer, decoder, filters, encoder and muxer each run in their own thread, but no single stage is split across cores. That is why ffmpeg's CPU time is often higher than its wall time.
+
+On one core (`BLOOD_THREADS=1`), `bav` is as fast as ffmpeg or slower: 1.0–3.0× its wall time (about 2× for resampling, 3× for FLAC decoding). ffmpeg's per-core code, much of it hand-written NEON, is faster than what `bav` gets from the Blood compiler. The speed comes from using every core, not from faster per-core code.
+
+Memory is higher too, because each core holds a chunk of input and output:
+- about 100–200 MB for most cases, against ffmpeg's 17–70 MB;
+- 485 MB for FLAC encoding;
+- about 820 MB for FLAC → 48 kHz, where the decoded PCM is held in memory before resampling.
+
+## Build and test
+
+```sh
+blood build -o bav --release --opt 3 --lto full   # Blood 0.0.23; needs network once for pkg/flac
+blood test                                       # unit tests (src/av_tests.blood)
+python3 tests/test_av.py                         # 384 checks against ffmpeg (needs ffmpeg)
+sh examples/run-examples.sh                      # the examples below, output in examples/output.txt
+benchmarks/run                                   # writes ~3 GB of inputs to benchmarks/data/
+```
+
+Without `--opt 3 --lto full`, conversions take roughly twice as long.
+
+## Examples
+
+`examples/run-examples.sh` generates a 3-second tone and ten frames of colour bars, then runs:
+
+```sh
+bav -i tone.wav                                    # stream summary, exits 1 like ffmpeg
+bav -i tone.wav -c:a pcm_f32le tone-f32.wav         # and back to s16: identical bytes
+bav -i tone.wav -af "afade=t=in:d=0.5,volume=-3dB,afade=t=out:st=2:d=1" -ar 48000 -ac 1 mix.wav
+bav -ss 0.5 -t 1 -i tone.wav cut.wav
+bav -i tone.wav tone.flac && bav -i tone.flac tone-flac.wav   # lossless round trip
+bav -i tone.wav -af volumedetect -f null -
+bav -i bars.y4m -vf "crop=160:180:0:0,hflip,scale=80:90" small.y4m
+```
+
+Its output is in [`examples/output.txt`](examples/output.txt).
+
+## Layout
+
+| file | |
+|---|---|
+| `src/main.blood` | command line, planning, job scheduling |
+| `src/par.blood` | the per-core jobs: WAV and FLAC decoding, filters, resampling, encoding, direct writes |
+| `src/sample.blood` | sample formats and ffmpeg's conversion rules |
+| `src/filters.blood` | `volume`, `afade`, `volumedetect` |
+| `src/swr.blood` | remixing and the resampler's filter bank |
+| `src/flacenc.blood` | parallel FLAC encoding (frame renumbering, CRC-8/16), MD5 |
+| `src/input.blood`, `src/wav.blood` | WAV and FLAC headers |
+| `src/output.blood` | WAV/FLAC/raw output |
+| `src/y4m.blood` | Y4M parsing, video filters |
+| `src/timeparse.blood` | ffmpeg's duration syntax |
+
+## License
+
+MIT. ffmpeg's source was read to understand its behaviour; no ffmpeg code is included.

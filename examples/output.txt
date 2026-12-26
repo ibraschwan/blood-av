@@ -1,0 +1,18 @@
+== info
+  Input #0, wav, from 'tone.wav':
+    Duration: 00:00:03.00, bitrate: 1411 kb/s
+    Stream #0:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 44100 Hz, stereo, s16, 1411 kb/s
+  At least one output file must be specified
+== 32-bit float copy, then back to 16-bit
+  s16 -> f32 -> s16 is lossless
+== fades, a gain change and a 48 kHz mono mixdown
+  mix.wav: 3140317539 288044
+== trim 1 s starting at 0.5 s
+  cut.wav: 75570729 176444
+== FLAC round trip
+  WAV -> FLAC -> WAV is lossless (82853 bytes of FLAC)
+== levels
+  [Parsed_volumedetect] mean_volume: -10.4 dB
+  [Parsed_volumedetect] max_volume: -6.0 dB
+== Y4M: crop the left half, flip it, halve it
+  small.y4m: YUV4MPEG2 W80 H90 F25:1 Ip A1:1 C420jpeg, 48962530 108101

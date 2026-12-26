@@ -1,0 +1,4164 @@
+{
+ "environment": {
+  "date_utc": "2026-12-26T07:17:02Z",
+  "load_average_1_5_15min": "6.73 6.58 6.38",
+  "os": "Darwin 27.0.0 arm64",
+  "python": "3.9.6",
+  "blood": "blood 0.0.23 (#d1b78d0b, store vintage #ce5d0f30)",
+  "cpu": "Apple M5",
+  "cores": "10",
+  "ram_bytes": "34359738368",
+  "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "cpu_layout": "4",
+  "bav_build": "blood build --release --opt 3 --lto full (Blood 0.0.23)"
+ },
+ "cases": [
+  {
+   "case": "s16 \u2192 f32 WAV \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -c:a pcm_f32le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/s16-f32-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.5148411249999998,
+       "user_s": 0.705181,
+       "sys_s": 0.605337,
+       "cpu_s": 1.310518,
+       "maxrss_bytes": 18857984.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.489393583,
+       "user_s": 0.685543,
+       "sys_s": 0.561214,
+       "cpu_s": 1.2467570000000001,
+       "maxrss_bytes": 19087360.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5023387499999998,
+       "user_s": 0.7311219999999999,
+       "sys_s": 0.586702,
+       "cpu_s": 1.3178239999999999,
+       "maxrss_bytes": 19283968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.46007575000000056,
+       "user_s": 0.6861649999999999,
+       "sys_s": 0.575392,
+       "cpu_s": 1.2615569999999998,
+       "maxrss_bytes": 19005440.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8540004579999998,
+       "user_s": 0.7107249999999999,
+       "sys_s": 0.610478,
+       "cpu_s": 1.321203,
+       "maxrss_bytes": 20119552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.529306,
+       "user_s": 0.72953,
+       "sys_s": 0.661235,
+       "cpu_s": 1.390765,
+       "maxrss_bytes": 19005440.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5156101250000003,
+       "user_s": 0.7412839999999999,
+       "sys_s": 0.644525,
+       "cpu_s": 1.385809,
+       "maxrss_bytes": 18890752.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4905281670000008,
+       "user_s": 0.718927,
+       "sys_s": 0.596329,
+       "cpu_s": 1.315256,
+       "maxrss_bytes": 18841600.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4718405000000008,
+       "user_s": 0.698858,
+       "sys_s": 0.584194,
+       "cpu_s": 1.283052,
+       "maxrss_bytes": 18874368.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4976267089999986,
+       "user_s": 0.732522,
+       "sys_s": 0.623111,
+       "cpu_s": 1.355633,
+       "maxrss_bytes": 19005440.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.4999827294999992,
+     "min_wall_s": 0.46007575000000056,
+     "max_wall_s": 0.8540004579999998,
+     "median_cpu_s": 1.3165399999999998,
+     "peak_rss_mb": 19.1875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -c:a pcm_f32le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/s16-f32-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.27461512499999996,
+       "user_s": 0.864097,
+       "sys_s": 0.404292,
+       "cpu_s": 1.268389,
+       "maxrss_bytes": 158040064.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.41064941700000057,
+       "user_s": 0.8772139999999999,
+       "sys_s": 0.380554,
+       "cpu_s": 1.257768,
+       "maxrss_bytes": 161169408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.30383912499999965,
+       "user_s": 0.819067,
+       "sys_s": 0.392686,
+       "cpu_s": 1.2117529999999999,
+       "maxrss_bytes": 161366016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24580429199999987,
+       "user_s": 0.858525,
+       "sys_s": 0.38625,
+       "cpu_s": 1.244775,
+       "maxrss_bytes": 161366016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.25523437500000057,
+       "user_s": 0.857305,
+       "sys_s": 0.412363,
+       "cpu_s": 1.269668,
+       "maxrss_bytes": 161398784.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2895657499999995,
+       "user_s": 0.855611,
+       "sys_s": 0.431175,
+       "cpu_s": 1.286786,
+       "maxrss_bytes": 161595392.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.28637004099999963,
+       "user_s": 0.870852,
+       "sys_s": 0.436768,
+       "cpu_s": 1.30762,
+       "maxrss_bytes": 161693696.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.27628558299999995,
+       "user_s": 0.918635,
+       "sys_s": 0.437125,
+       "cpu_s": 1.35576,
+       "maxrss_bytes": 157335552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3193599579999997,
+       "user_s": 0.905075,
+       "sys_s": 0.403893,
+       "cpu_s": 1.308968,
+       "maxrss_bytes": 161366016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.31378904100000327,
+       "user_s": 0.8940269999999999,
+       "sys_s": 0.446762,
+       "cpu_s": 1.340789,
+       "maxrss_bytes": 161366016.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.28796789549999957,
+     "min_wall_s": 0.24580429199999987,
+     "max_wall_s": 0.41064941700000057,
+     "median_cpu_s": 1.278227,
+     "peak_rss_mb": 154.203125
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -c:a pcm_f32le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/s16-f32-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.7989823330000001,
+       "user_s": 0.505023,
+       "sys_s": 0.235005,
+       "cpu_s": 0.740028,
+       "maxrss_bytes": 23937024.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7065565829999993,
+       "user_s": 0.483848,
+       "sys_s": 0.20679399999999998,
+       "cpu_s": 0.690642,
+       "maxrss_bytes": 23937024.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7293920829999996,
+       "user_s": 0.48843499999999995,
+       "sys_s": 0.215947,
+       "cpu_s": 0.704382,
+       "maxrss_bytes": 23396352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7605257499999993,
+       "user_s": 0.492959,
+       "sys_s": 0.21434399999999998,
+       "cpu_s": 0.707303,
+       "maxrss_bytes": 23396352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7935655419999996,
+       "user_s": 0.499955,
+       "sys_s": 0.22300399999999998,
+       "cpu_s": 0.7229589999999999,
+       "maxrss_bytes": 23920640.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8547924170000005,
+       "user_s": 0.494691,
+       "sys_s": 0.232148,
+       "cpu_s": 0.726839,
+       "maxrss_bytes": 23937024.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8072902500000012,
+       "user_s": 0.516736,
+       "sys_s": 0.257528,
+       "cpu_s": 0.774264,
+       "maxrss_bytes": 23953408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8078429170000003,
+       "user_s": 0.519585,
+       "sys_s": 0.247776,
+       "cpu_s": 0.767361,
+       "maxrss_bytes": 23969792.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7881403330000012,
+       "user_s": 0.51413,
+       "sys_s": 0.246775,
+       "cpu_s": 0.7609049999999999,
+       "maxrss_bytes": 23937024.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.899867958999998,
+       "user_s": 0.540046,
+       "sys_s": 0.26842499999999997,
+       "cpu_s": 0.8084709999999999,
+       "maxrss_bytes": 25018368.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.7962739374999999,
+     "min_wall_s": 0.7065565829999993,
+     "max_wall_s": 0.899867958999998,
+     "median_cpu_s": 0.7334335000000001,
+     "peak_rss_mb": 23.859375
+    }
+   ]
+  },
+  {
+   "case": "f32 \u2192 s16 WAV (dither-free, ffmpeg's NEON rounding) \u2014 f32.wav (1,270 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/f32.wav -c:a pcm_s16le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/f32-s16-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.3317569579999997,
+       "user_s": 0.462887,
+       "sys_s": 0.47943399999999997,
+       "cpu_s": 0.942321,
+       "maxrss_bytes": 20398080.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.35408870799999903,
+       "user_s": 0.482593,
+       "sys_s": 0.503821,
+       "cpu_s": 0.9864139999999999,
+       "maxrss_bytes": 20447232.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.35413133400000163,
+       "user_s": 0.5019089999999999,
+       "sys_s": 0.488614,
+       "cpu_s": 0.9905229999999999,
+       "maxrss_bytes": 20905984.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4430612499999995,
+       "user_s": 0.426849,
+       "sys_s": 0.42671699999999996,
+       "cpu_s": 0.8535659999999999,
+       "maxrss_bytes": 20545536.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.33392712500000243,
+       "user_s": 0.468543,
+       "sys_s": 0.45761599999999997,
+       "cpu_s": 0.926159,
+       "maxrss_bytes": 20938752.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3813421669999997,
+       "user_s": 0.531994,
+       "sys_s": 0.522099,
+       "cpu_s": 1.054093,
+       "maxrss_bytes": 21282816.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4947195829999984,
+       "user_s": 0.642386,
+       "sys_s": 0.568776,
+       "cpu_s": 1.2111619999999998,
+       "maxrss_bytes": 21528576.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.31371845799999676,
+       "user_s": 0.451854,
+       "sys_s": 0.44772,
+       "cpu_s": 0.899574,
+       "maxrss_bytes": 20414464.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3153567920000029,
+       "user_s": 0.465063,
+       "sys_s": 0.453441,
+       "cpu_s": 0.918504,
+       "maxrss_bytes": 20381696.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4409317080000008,
+       "user_s": 0.506203,
+       "sys_s": 0.47848599999999997,
+       "cpu_s": 0.9846889999999999,
+       "maxrss_bytes": 20381696.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.35411002100000033,
+     "min_wall_s": 0.31371845799999676,
+     "max_wall_s": 0.4947195829999984,
+     "median_cpu_s": 0.963505,
+     "peak_rss_mb": 20.53125
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/f32.wav -c:a pcm_s16le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/f32-s16-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.35856279200000074,
+       "user_s": 1.014421,
+       "sys_s": 0.42558799999999997,
+       "cpu_s": 1.4400089999999999,
+       "maxrss_bytes": 94896128.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.30492737499999834,
+       "user_s": 1.044665,
+       "sys_s": 0.422549,
+       "cpu_s": 1.467214,
+       "maxrss_bytes": 90718208.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2691104590000002,
+       "user_s": 1.030479,
+       "sys_s": 0.41983299999999996,
+       "cpu_s": 1.4503119999999998,
+       "maxrss_bytes": 90587136.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24373891599999808,
+       "user_s": 1.019106,
+       "sys_s": 0.40733199999999997,
+       "cpu_s": 1.426438,
+       "maxrss_bytes": 94797824.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.30813237499999957,
+       "user_s": 1.055693,
+       "sys_s": 0.396732,
+       "cpu_s": 1.4524249999999999,
+       "maxrss_bytes": 94715904.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2844706670000008,
+       "user_s": 1.058455,
+       "sys_s": 0.43785599999999997,
+       "cpu_s": 1.496311,
+       "maxrss_bytes": 94912512.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.263873291000003,
+       "user_s": 1.04078,
+       "sys_s": 0.41612299999999997,
+       "cpu_s": 1.456903,
+       "maxrss_bytes": 94486528.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2401569170000002,
+       "user_s": 1.027292,
+       "sys_s": 0.39738199999999996,
+       "cpu_s": 1.424674,
+       "maxrss_bytes": 94584832.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3622577499999977,
+       "user_s": 1.035254,
+       "sys_s": 0.422684,
+       "cpu_s": 1.457938,
+       "maxrss_bytes": 94814208.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2778592500000059,
+       "user_s": 1.052343,
+       "sys_s": 0.422234,
+       "cpu_s": 1.474577,
+       "maxrss_bytes": 90800128.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.28116495850000334,
+     "min_wall_s": 0.2401569170000002,
+     "max_wall_s": 0.3622577499999977,
+     "median_cpu_s": 1.454664,
+     "peak_rss_mb": 90.515625
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/f32.wav -c:a pcm_s16le ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/f32-s16-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.87639025,
+       "user_s": 0.618155,
+       "sys_s": 0.242647,
+       "cpu_s": 0.8608020000000001,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8573009579999997,
+       "user_s": 0.596757,
+       "sys_s": 0.243145,
+       "cpu_s": 0.8399019999999999,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8521044999999994,
+       "user_s": 0.570176,
+       "sys_s": 0.220943,
+       "cpu_s": 0.791119,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8836481250000006,
+       "user_s": 0.58054,
+       "sys_s": 0.22655899999999998,
+       "cpu_s": 0.8070989999999999,
+       "maxrss_bytes": 13123584.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8958962909999997,
+       "user_s": 0.5751689999999999,
+       "sys_s": 0.21989599999999998,
+       "cpu_s": 0.7950649999999999,
+       "maxrss_bytes": 12533760.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8868282910000005,
+       "user_s": 0.610617,
+       "sys_s": 0.251965,
+       "cpu_s": 0.862582,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.0141280840000029,
+       "user_s": 0.6289159999999999,
+       "sys_s": 0.239149,
+       "cpu_s": 0.8680649999999999,
+       "maxrss_bytes": 14188544.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.046528625000004,
+       "user_s": 0.6340669999999999,
+       "sys_s": 0.237097,
+       "cpu_s": 0.8711639999999999,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.9299384580000023,
+       "user_s": 0.601802,
+       "sys_s": 0.233199,
+       "cpu_s": 0.8350009999999999,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.0138105829999944,
+       "user_s": 0.5996,
+       "sys_s": 0.24477,
+       "cpu_s": 0.8443700000000001,
+       "maxrss_bytes": 13107200.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.8913622910000001,
+     "min_wall_s": 0.8521044999999994,
+     "max_wall_s": 1.046528625000004,
+     "median_cpu_s": 0.842136,
+     "peak_rss_mb": 13.53125
+    }
+   ]
+  },
+  {
+   "case": "volume=0.5 \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volume=0.5 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/volume-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.45565420799999856,
+       "user_s": 0.652276,
+       "sys_s": 0.537577,
+       "cpu_s": 1.1898529999999998,
+       "maxrss_bytes": 18137088.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6926934580000008,
+       "user_s": 0.792906,
+       "sys_s": 0.672488,
+       "cpu_s": 1.4653939999999999,
+       "maxrss_bytes": 17874944.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5086912089999984,
+       "user_s": 0.643678,
+       "sys_s": 0.5262709999999999,
+       "cpu_s": 1.169949,
+       "maxrss_bytes": 17907712.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5355578750000021,
+       "user_s": 0.684375,
+       "sys_s": 0.553342,
+       "cpu_s": 1.237717,
+       "maxrss_bytes": 17809408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.45080129100000477,
+       "user_s": 0.6356379999999999,
+       "sys_s": 0.525824,
+       "cpu_s": 1.1614619999999998,
+       "maxrss_bytes": 17891328.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4443174170000006,
+       "user_s": 0.66981,
+       "sys_s": 0.55418,
+       "cpu_s": 1.2239900000000001,
+       "maxrss_bytes": 17760256.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4656155420000019,
+       "user_s": 0.6282829999999999,
+       "sys_s": 0.542312,
+       "cpu_s": 1.170595,
+       "maxrss_bytes": 17989632.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4137422910000055,
+       "user_s": 0.619904,
+       "sys_s": 0.5067579999999999,
+       "cpu_s": 1.126662,
+       "maxrss_bytes": 18038784.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.404855916999999,
+       "user_s": 0.610903,
+       "sys_s": 0.49937699999999996,
+       "cpu_s": 1.11028,
+       "maxrss_bytes": 17891328.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5043707090000069,
+       "user_s": 0.646675,
+       "sys_s": 0.521577,
+       "cpu_s": 1.1682519999999998,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.4606348750000002,
+     "min_wall_s": 0.404855916999999,
+     "max_wall_s": 0.6926934580000008,
+     "median_cpu_s": 1.170272,
+     "peak_rss_mb": 17.296875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volume=0.5 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/volume-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.3275360410000019,
+       "user_s": 1.503921,
+       "sys_s": 0.35211,
+       "cpu_s": 1.856031,
+       "maxrss_bytes": 117424128.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4046075840000043,
+       "user_s": 1.480494,
+       "sys_s": 0.398624,
+       "cpu_s": 1.879118,
+       "maxrss_bytes": 117899264.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3276560830000008,
+       "user_s": 1.506851,
+       "sys_s": 0.371783,
+       "cpu_s": 1.878634,
+       "maxrss_bytes": 113623040.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3155944169999998,
+       "user_s": 1.517048,
+       "sys_s": 0.37138899999999997,
+       "cpu_s": 1.888437,
+       "maxrss_bytes": 114819072.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.393328750000002,
+       "user_s": 1.5178909999999999,
+       "sys_s": 0.34085299999999996,
+       "cpu_s": 1.8587439999999997,
+       "maxrss_bytes": 118112256.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2930795000000046,
+       "user_s": 1.469171,
+       "sys_s": 0.334808,
+       "cpu_s": 1.803979,
+       "maxrss_bytes": 117473280.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.29253437500000246,
+       "user_s": 1.515646,
+       "sys_s": 0.350487,
+       "cpu_s": 1.866133,
+       "maxrss_bytes": 113311744.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.30025508300000325,
+       "user_s": 1.516003,
+       "sys_s": 0.329825,
+       "cpu_s": 1.845828,
+       "maxrss_bytes": 113491968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.28727229199999726,
+       "user_s": 1.511582,
+       "sys_s": 0.34484899999999996,
+       "cpu_s": 1.856431,
+       "maxrss_bytes": 117456896.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2898359579999976,
+       "user_s": 1.5239719999999999,
+       "sys_s": 0.333526,
+       "cpu_s": 1.8574979999999999,
+       "maxrss_bytes": 113737728.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.3079247500000015,
+     "min_wall_s": 0.28727229199999726,
+     "max_wall_s": 0.4046075840000043,
+     "median_cpu_s": 1.8581209999999997,
+     "peak_rss_mb": 112.640625
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volume=0.5 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/volume-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 1.5404916249999943,
+       "user_s": 1.042534,
+       "sys_s": 0.251625,
+       "cpu_s": 1.294159,
+       "maxrss_bytes": 19136512.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.255866165999997,
+       "user_s": 0.9411889999999999,
+       "sys_s": 0.251073,
+       "cpu_s": 1.192262,
+       "maxrss_bytes": 18595840.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.1604291250000003,
+       "user_s": 0.899145,
+       "sys_s": 0.22292099999999998,
+       "cpu_s": 1.122066,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3065567080000022,
+       "user_s": 0.9454899999999999,
+       "sys_s": 0.227744,
+       "cpu_s": 1.1732339999999999,
+       "maxrss_bytes": 18595840.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.1963707080000034,
+       "user_s": 0.922279,
+       "sys_s": 0.225213,
+       "cpu_s": 1.147492,
+       "maxrss_bytes": 18595840.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2382498330000047,
+       "user_s": 0.9675549999999999,
+       "sys_s": 0.22749899999999998,
+       "cpu_s": 1.1950539999999998,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2705887500000017,
+       "user_s": 0.9185899999999999,
+       "sys_s": 0.20920999999999998,
+       "cpu_s": 1.1278,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.0823472080000016,
+       "user_s": 0.8594339999999999,
+       "sys_s": 0.19114599999999998,
+       "cpu_s": 1.0505799999999998,
+       "maxrss_bytes": 18087936.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.048647791999997,
+       "user_s": 0.8473149999999999,
+       "sys_s": 0.18934499999999999,
+       "cpu_s": 1.03666,
+       "maxrss_bytes": 18022400.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.0763800830000037,
+       "user_s": 0.867123,
+       "sys_s": 0.19516599999999998,
+       "cpu_s": 1.062289,
+       "maxrss_bytes": 18595840.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 1.217310270500004,
+     "min_wall_s": 1.048647791999997,
+     "max_wall_s": 1.5404916249999943,
+     "median_cpu_s": 1.137646,
+     "peak_rss_mb": 18.25
+    }
+   ]
+  },
+  {
+   "case": "afade in 5 s + out 10 s \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af afade=t=in:d=5,afade=t=out:st=3590:d=10 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/afade-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.3529162499999998,
+       "user_s": 0.41985799999999995,
+       "sys_s": 0.47268699999999997,
+       "cpu_s": 0.8925449999999999,
+       "maxrss_bytes": 17563648.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.36804912499999887,
+       "user_s": 0.419051,
+       "sys_s": 0.491705,
+       "cpu_s": 0.910756,
+       "maxrss_bytes": 17596416.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4249852909999987,
+       "user_s": 0.477219,
+       "sys_s": 0.5441429999999999,
+       "cpu_s": 1.0213619999999999,
+       "maxrss_bytes": 17498112.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5043706249999929,
+       "user_s": 0.424012,
+       "sys_s": 0.494975,
+       "cpu_s": 0.918987,
+       "maxrss_bytes": 17563648.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3137588329999943,
+       "user_s": 0.393407,
+       "sys_s": 0.438293,
+       "cpu_s": 0.8317,
+       "maxrss_bytes": 17563648.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.28430641700001047,
+       "user_s": 0.365041,
+       "sys_s": 0.39905599999999997,
+       "cpu_s": 0.764097,
+       "maxrss_bytes": 17498112.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.336221208000012,
+       "user_s": 0.369562,
+       "sys_s": 0.40701899999999996,
+       "cpu_s": 0.776581,
+       "maxrss_bytes": 17711104.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.39096083299999407,
+       "user_s": 0.45957899999999996,
+       "sys_s": 0.547642,
+       "cpu_s": 1.007221,
+       "maxrss_bytes": 17924096.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3377397919999936,
+       "user_s": 0.414485,
+       "sys_s": 0.48102599999999995,
+       "cpu_s": 0.895511,
+       "maxrss_bytes": 17580032.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3490703749999966,
+       "user_s": 0.397451,
+       "sys_s": 0.474719,
+       "cpu_s": 0.87217,
+       "maxrss_bytes": 17563648.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.3509933124999982,
+     "min_wall_s": 0.28430641700001047,
+     "max_wall_s": 0.5043706249999929,
+     "median_cpu_s": 0.8940279999999999,
+     "peak_rss_mb": 17.09375
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af afade=t=in:d=5,afade=t=out:st=3590:d=10 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/afade-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.44175504200000404,
+       "user_s": 0.572176,
+       "sys_s": 0.286707,
+       "cpu_s": 0.8588830000000001,
+       "maxrss_bytes": 113557504.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.17124749999999977,
+       "user_s": 0.5933649999999999,
+       "sys_s": 0.271576,
+       "cpu_s": 0.864941,
+       "maxrss_bytes": 117342208.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.18772591700000163,
+       "user_s": 0.568952,
+       "sys_s": 0.26060099999999997,
+       "cpu_s": 0.829553,
+       "maxrss_bytes": 113868800.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.49436541699999736,
+       "user_s": 0.6105999999999999,
+       "sys_s": 0.390472,
+       "cpu_s": 1.001072,
+       "maxrss_bytes": 117424128.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4729103749999979,
+       "user_s": 0.571758,
+       "sys_s": 0.353732,
+       "cpu_s": 0.9254899999999999,
+       "maxrss_bytes": 113901568.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2765024999999923,
+       "user_s": 0.5618259999999999,
+       "sys_s": 0.24692999999999998,
+       "cpu_s": 0.8087559999999999,
+       "maxrss_bytes": 113147904.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.40823675000000037,
+       "user_s": 0.581533,
+       "sys_s": 0.251868,
+       "cpu_s": 0.833401,
+       "maxrss_bytes": 113426432.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.34311775000000466,
+       "user_s": 0.553831,
+       "sys_s": 0.262439,
+       "cpu_s": 0.8162699999999999,
+       "maxrss_bytes": 117424128.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.25726904200000433,
+       "user_s": 0.5616909999999999,
+       "sys_s": 0.252872,
+       "cpu_s": 0.8145629999999999,
+       "maxrss_bytes": 117489664.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4426616249999995,
+       "user_s": 0.6115619999999999,
+       "sys_s": 0.345309,
+       "cpu_s": 0.9568709999999999,
+       "maxrss_bytes": 114540544.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.3756772500000025,
+     "min_wall_s": 0.17124749999999977,
+     "max_wall_s": 0.49436541699999736,
+     "median_cpu_s": 0.846142,
+     "peak_rss_mb": 112.046875
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af afade=t=in:d=5,afade=t=out:st=3590:d=10 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/afade-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.5368680000000055,
+       "user_s": 0.371309,
+       "sys_s": 0.153951,
+       "cpu_s": 0.5252600000000001,
+       "maxrss_bytes": 18006016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5239457499999958,
+       "user_s": 0.363845,
+       "sys_s": 0.151501,
+       "cpu_s": 0.515346,
+       "maxrss_bytes": 18022400.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4906152089999978,
+       "user_s": 0.338522,
+       "sys_s": 0.144849,
+       "cpu_s": 0.483371,
+       "maxrss_bytes": 18022400.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.47417554100000814,
+       "user_s": 0.32712399999999997,
+       "sys_s": 0.129927,
+       "cpu_s": 0.457051,
+       "maxrss_bytes": 18563072.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6752723329999952,
+       "user_s": 0.322769,
+       "sys_s": 0.13347499999999998,
+       "cpu_s": 0.456244,
+       "maxrss_bytes": 17465344.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5834143750000038,
+       "user_s": 0.32019,
+       "sys_s": 0.118574,
+       "cpu_s": 0.438764,
+       "maxrss_bytes": 17465344.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.47727591700000005,
+       "user_s": 0.344065,
+       "sys_s": 0.126847,
+       "cpu_s": 0.470912,
+       "maxrss_bytes": 18006016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7379062090000019,
+       "user_s": 0.353711,
+       "sys_s": 0.137798,
+       "cpu_s": 0.491509,
+       "maxrss_bytes": 17989632.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5029382920000103,
+       "user_s": 0.334486,
+       "sys_s": 0.125185,
+       "cpu_s": 0.459671,
+       "maxrss_bytes": 18006016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7101773750000007,
+       "user_s": 0.338206,
+       "sys_s": 0.14625,
+       "cpu_s": 0.484456,
+       "maxrss_bytes": 17465344.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.5304068750000006,
+     "min_wall_s": 0.47417554100000814,
+     "max_wall_s": 0.7379062090000019,
+     "median_cpu_s": 0.4771415,
+     "peak_rss_mb": 17.703125
+    }
+   ]
+  },
+  {
+   "case": "stereo \u2192 mono (-ac 1) \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ac 1 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/downmix-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.41269504199999574,
+       "user_s": 0.61578,
+       "sys_s": 0.523398,
+       "cpu_s": 1.139178,
+       "maxrss_bytes": 17842176.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.39401062500000705,
+       "user_s": 0.595885,
+       "sys_s": 0.495309,
+       "cpu_s": 1.091194,
+       "maxrss_bytes": 17924096.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3884400000000028,
+       "user_s": 0.586526,
+       "sys_s": 0.49168999999999996,
+       "cpu_s": 1.0782159999999998,
+       "maxrss_bytes": 17874944.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4075574999999958,
+       "user_s": 0.6213259999999999,
+       "sys_s": 0.504911,
+       "cpu_s": 1.126237,
+       "maxrss_bytes": 17907712.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.38942341700000327,
+       "user_s": 0.588146,
+       "sys_s": 0.49257599999999996,
+       "cpu_s": 1.080722,
+       "maxrss_bytes": 17858560.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3870099170000003,
+       "user_s": 0.577203,
+       "sys_s": 0.48402999999999996,
+       "cpu_s": 1.061233,
+       "maxrss_bytes": 17907712.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4357509590000035,
+       "user_s": 0.660195,
+       "sys_s": 0.528759,
+       "cpu_s": 1.1889539999999998,
+       "maxrss_bytes": 17891328.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.414759458000006,
+       "user_s": 0.6105769999999999,
+       "sys_s": 0.5384749999999999,
+       "cpu_s": 1.1490519999999997,
+       "maxrss_bytes": 17924096.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8451001250000019,
+       "user_s": 0.668937,
+       "sys_s": 0.5628639999999999,
+       "cpu_s": 1.231801,
+       "maxrss_bytes": 17809408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3729785409999948,
+       "user_s": 0.6057779999999999,
+       "sys_s": 0.5093949999999999,
+       "cpu_s": 1.115173,
+       "maxrss_bytes": 17874944.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.41012627099999577,
+     "min_wall_s": 0.3870099170000003,
+     "max_wall_s": 1.3729785409999948,
+     "median_cpu_s": 1.120705,
+     "peak_rss_mb": 17.09375
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ac 1 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/downmix-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.1462711249999984,
+       "user_s": 0.745902,
+       "sys_s": 0.179694,
+       "cpu_s": 0.925596,
+       "maxrss_bytes": 90980352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.15669487499999946,
+       "user_s": 0.755668,
+       "sys_s": 0.183308,
+       "cpu_s": 0.938976,
+       "maxrss_bytes": 90996736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1434149999999903,
+       "user_s": 0.7601129999999999,
+       "sys_s": 0.18562499999999998,
+       "cpu_s": 0.945738,
+       "maxrss_bytes": 136855552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.14923462499999118,
+       "user_s": 0.738437,
+       "sys_s": 0.183552,
+       "cpu_s": 0.921989,
+       "maxrss_bytes": 94814208.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1526741670000007,
+       "user_s": 0.7440319999999999,
+       "sys_s": 0.185971,
+       "cpu_s": 0.9300029999999999,
+       "maxrss_bytes": 87556096.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.14610199999999907,
+       "user_s": 0.762126,
+       "sys_s": 0.181633,
+       "cpu_s": 0.943759,
+       "maxrss_bytes": 95059968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.13932429199999774,
+       "user_s": 0.7478819999999999,
+       "sys_s": 0.17399799999999999,
+       "cpu_s": 0.9218799999999999,
+       "maxrss_bytes": 92045312.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.14806079100000602,
+       "user_s": 0.753736,
+       "sys_s": 0.184503,
+       "cpu_s": 0.9382389999999999,
+       "maxrss_bytes": 94912512.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.18238954200001,
+       "user_s": 0.63108,
+       "sys_s": 0.20688099999999998,
+       "cpu_s": 0.837961,
+       "maxrss_bytes": 90947584.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.16729545799999812,
+       "user_s": 0.772436,
+       "sys_s": 0.215406,
+       "cpu_s": 0.987842,
+       "maxrss_bytes": 90963968.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.1486477079999986,
+     "min_wall_s": 0.13932429199999774,
+     "max_wall_s": 1.18238954200001,
+     "median_cpu_s": 0.934121,
+     "peak_rss_mb": 130.515625
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ac 1 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/downmix-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.5179807079999961,
+       "user_s": 0.42376199999999997,
+       "sys_s": 0.091389,
+       "cpu_s": 0.5151509999999999,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5310081249999996,
+       "user_s": 0.43284799999999996,
+       "sys_s": 0.094736,
+       "cpu_s": 0.5275839999999999,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5270454169999965,
+       "user_s": 0.422031,
+       "sys_s": 0.091967,
+       "cpu_s": 0.513998,
+       "maxrss_bytes": 13615104.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6118607499999911,
+       "user_s": 0.47518499999999997,
+       "sys_s": 0.10638199999999999,
+       "cpu_s": 0.581567,
+       "maxrss_bytes": 14712832.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5661279170000029,
+       "user_s": 0.423108,
+       "sys_s": 0.09260499999999999,
+       "cpu_s": 0.515713,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5261282080000029,
+       "user_s": 0.43138099999999996,
+       "sys_s": 0.09154799999999999,
+       "cpu_s": 0.522929,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6324333750000051,
+       "user_s": 0.455152,
+       "sys_s": 0.108572,
+       "cpu_s": 0.563724,
+       "maxrss_bytes": 14172160.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.567396875,
+       "user_s": 0.45686899999999997,
+       "sys_s": 0.10672999999999999,
+       "cpu_s": 0.563599,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.560244499999996,
+       "user_s": 0.44776099999999996,
+       "sys_s": 0.108123,
+       "cpu_s": 0.5558839999999999,
+       "maxrss_bytes": 13631488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5593182920000004,
+       "user_s": 0.43834799999999996,
+       "sys_s": 0.111981,
+       "cpu_s": 0.550329,
+       "maxrss_bytes": 14172160.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.5597813959999982,
+     "min_wall_s": 0.5179807079999961,
+     "max_wall_s": 0.6324333750000051,
+     "median_cpu_s": 0.5389565,
+     "peak_rss_mb": 14.03125
+    }
+   ]
+  },
+  {
+   "case": "44.1 \u2192 48 kHz (-ar 48000) \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/resample-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 1.562157666999994,
+       "user_s": 1.612206,
+       "sys_s": 0.73373,
+       "cpu_s": 2.345936,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.396467125000001,
+       "user_s": 1.59849,
+       "sys_s": 0.654521,
+       "cpu_s": 2.253011,
+       "maxrss_bytes": 18120704.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3078436250000038,
+       "user_s": 1.552533,
+       "sys_s": 0.712753,
+       "cpu_s": 2.2652859999999997,
+       "maxrss_bytes": 18055168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2376033329999956,
+       "user_s": 1.455082,
+       "sys_s": 0.556377,
+       "cpu_s": 2.011459,
+       "maxrss_bytes": 17940480.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3202979160000012,
+       "user_s": 1.584908,
+       "sys_s": 0.759147,
+       "cpu_s": 2.344055,
+       "maxrss_bytes": 17973248.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2408410000000032,
+       "user_s": 1.4618389999999999,
+       "sys_s": 0.557217,
+       "cpu_s": 2.019056,
+       "maxrss_bytes": 17989632.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2105372499999874,
+       "user_s": 1.447224,
+       "sys_s": 0.574031,
+       "cpu_s": 2.021255,
+       "maxrss_bytes": 17956864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.271162290999996,
+       "user_s": 1.466148,
+       "sys_s": 0.570222,
+       "cpu_s": 2.03637,
+       "maxrss_bytes": 18006016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2288317500000119,
+       "user_s": 1.435109,
+       "sys_s": 0.536492,
+       "cpu_s": 1.971601,
+       "maxrss_bytes": 17956864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.2292002909999837,
+       "user_s": 1.442237,
+       "sys_s": 0.5465019999999999,
+       "cpu_s": 1.9887389999999998,
+       "maxrss_bytes": 17973248.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 1.2560016454999996,
+     "min_wall_s": 1.2105372499999874,
+     "max_wall_s": 1.562157666999994,
+     "median_cpu_s": 2.0288125,
+     "peak_rss_mb": 17.28125
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/resample-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.6084469999999982,
+       "user_s": 3.043983,
+       "sys_s": 0.333418,
+       "cpu_s": 3.377401,
+       "maxrss_bytes": 94994432.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.617550332999997,
+       "user_s": 2.976407,
+       "sys_s": 0.34052299999999996,
+       "cpu_s": 3.31693,
+       "maxrss_bytes": 98172928.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4925160420000054,
+       "user_s": 3.013519,
+       "sys_s": 0.292692,
+       "cpu_s": 3.3062110000000002,
+       "maxrss_bytes": 96223232.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4896465830000096,
+       "user_s": 2.996786,
+       "sys_s": 0.28896099999999997,
+       "cpu_s": 3.285747,
+       "maxrss_bytes": 92930048.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4821183749999989,
+       "user_s": 2.978838,
+       "sys_s": 0.290561,
+       "cpu_s": 3.269399,
+       "maxrss_bytes": 97124352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4842684999999989,
+       "user_s": 2.9800269999999998,
+       "sys_s": 0.27994199999999997,
+       "cpu_s": 3.259969,
+       "maxrss_bytes": 95141888.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.49420479100000136,
+       "user_s": 2.980357,
+       "sys_s": 0.285549,
+       "cpu_s": 3.265906,
+       "maxrss_bytes": 95158272.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5132542500000028,
+       "user_s": 2.991153,
+       "sys_s": 0.289215,
+       "cpu_s": 3.280368,
+       "maxrss_bytes": 95305728.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.48391304200001173,
+       "user_s": 2.952537,
+       "sys_s": 0.287671,
+       "cpu_s": 3.240208,
+       "maxrss_bytes": 99270656.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.47756837499997573,
+       "user_s": 2.993784,
+       "sys_s": 0.28248999999999996,
+       "cpu_s": 3.276274,
+       "maxrss_bytes": 96288768.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.4910813125000075,
+     "min_wall_s": 0.47756837499997573,
+     "max_wall_s": 0.617550332999997,
+     "median_cpu_s": 3.278321,
+     "peak_rss_mb": 94.671875
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/resample-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 2.5696296249999904,
+       "user_s": 2.368542,
+       "sys_s": 0.173901,
+       "cpu_s": 2.542443,
+       "maxrss_bytes": 14712832.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.7924884170000013,
+       "user_s": 2.418708,
+       "sys_s": 0.256131,
+       "cpu_s": 2.674839,
+       "maxrss_bytes": 16236544.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.6681398750000085,
+       "user_s": 2.417469,
+       "sys_s": 0.200157,
+       "cpu_s": 2.617626,
+       "maxrss_bytes": 16187392.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.5558325829999973,
+       "user_s": 2.374663,
+       "sys_s": 0.15992099999999998,
+       "cpu_s": 2.5345839999999997,
+       "maxrss_bytes": 14712832.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.508480750000004,
+       "user_s": 2.330113,
+       "sys_s": 0.15387599999999999,
+       "cpu_s": 2.483989,
+       "maxrss_bytes": 16252928.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.5324387079999866,
+       "user_s": 2.357908,
+       "sys_s": 0.16341799999999998,
+       "cpu_s": 2.521326,
+       "maxrss_bytes": 12304384.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.4996666669999996,
+       "user_s": 2.321409,
+       "sys_s": 0.155932,
+       "cpu_s": 2.477341,
+       "maxrss_bytes": 14778368.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.6423256669999944,
+       "user_s": 2.421187,
+       "sys_s": 0.17374099999999998,
+       "cpu_s": 2.5949280000000003,
+       "maxrss_bytes": 16711680.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.4777872909999985,
+       "user_s": 2.311855,
+       "sys_s": 0.15175,
+       "cpu_s": 2.463605,
+       "maxrss_bytes": 14647296.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.5877054580000163,
+       "user_s": 2.394478,
+       "sys_s": 0.168683,
+       "cpu_s": 2.563161,
+       "maxrss_bytes": 12238848.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 2.562731103999994,
+     "min_wall_s": 2.4777872909999985,
+     "max_wall_s": 2.7924884170000013,
+     "median_cpu_s": 2.5385134999999996,
+     "peak_rss_mb": 15.9375
+    }
+   ]
+  },
+  {
+   "case": "FLAC \u2192 WAV \u2014 s16.flac (318 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-dec-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.6520857920000083,
+       "user_s": 3.5637119999999998,
+       "sys_s": 0.84678,
+       "cpu_s": 4.410492,
+       "maxrss_bytes": 18300928.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6141976250000027,
+       "user_s": 3.501017,
+       "sys_s": 0.829631,
+       "cpu_s": 4.330648,
+       "maxrss_bytes": 18202624.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6051902080000104,
+       "user_s": 3.482869,
+       "sys_s": 0.861861,
+       "cpu_s": 4.34473,
+       "maxrss_bytes": 18219008.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6369621249999966,
+       "user_s": 3.531225,
+       "sys_s": 0.8591179999999999,
+       "cpu_s": 4.390343,
+       "maxrss_bytes": 18202624.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6794322499999907,
+       "user_s": 3.530274,
+       "sys_s": 0.8664759999999999,
+       "cpu_s": 4.39675,
+       "maxrss_bytes": 18186240.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6515468749999798,
+       "user_s": 3.577204,
+       "sys_s": 0.8537819999999999,
+       "cpu_s": 4.430986,
+       "maxrss_bytes": 18300928.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6714933330000008,
+       "user_s": 3.591777,
+       "sys_s": 0.854482,
+       "cpu_s": 4.4462589999999995,
+       "maxrss_bytes": 18235392.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6498326249999877,
+       "user_s": 3.579165,
+       "sys_s": 0.859622,
+       "cpu_s": 4.4387870000000005,
+       "maxrss_bytes": 18186240.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6049882920000016,
+       "user_s": 3.493775,
+       "sys_s": 0.854246,
+       "cpu_s": 4.348021,
+       "maxrss_bytes": 18219008.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.6434122090000187,
+       "user_s": 3.545602,
+       "sys_s": 0.8514459999999999,
+       "cpu_s": 4.397048,
+       "maxrss_bytes": 18169856.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.6466224170000032,
+     "min_wall_s": 0.6049882920000016,
+     "max_wall_s": 0.6794322499999907,
+     "median_cpu_s": 4.3968989999999994,
+     "peak_rss_mb": 17.453125
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-dec-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.5207125839999946,
+       "user_s": 2.218075,
+       "sys_s": 0.184948,
+       "cpu_s": 2.4030229999999997,
+       "maxrss_bytes": 125452288.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.43271629100001974,
+       "user_s": 2.225052,
+       "sys_s": 0.179163,
+       "cpu_s": 2.4042149999999998,
+       "maxrss_bytes": 128614400.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.452032250000002,
+       "user_s": 2.193437,
+       "sys_s": 0.18284799999999998,
+       "cpu_s": 2.3762849999999998,
+       "maxrss_bytes": 131596288.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.429258625000017,
+       "user_s": 2.206667,
+       "sys_s": 0.180971,
+       "cpu_s": 2.387638,
+       "maxrss_bytes": 125419520.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4242609580000192,
+       "user_s": 2.234607,
+       "sys_s": 0.17815799999999998,
+       "cpu_s": 2.412765,
+       "maxrss_bytes": 126500864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4486830000000168,
+       "user_s": 2.287257,
+       "sys_s": 0.19361399999999998,
+       "cpu_s": 2.480871,
+       "maxrss_bytes": 127533056.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4310479170000008,
+       "user_s": 2.256884,
+       "sys_s": 0.18790199999999999,
+       "cpu_s": 2.4447859999999997,
+       "maxrss_bytes": 130727936.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4143847919999928,
+       "user_s": 2.196607,
+       "sys_s": 0.176198,
+       "cpu_s": 2.372805,
+       "maxrss_bytes": 129236992.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.45539583400000083,
+       "user_s": 2.229376,
+       "sys_s": 0.181525,
+       "cpu_s": 2.410901,
+       "maxrss_bytes": 126533632.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.5592147920000059,
+       "user_s": 2.282839,
+       "sys_s": 0.19083,
+       "cpu_s": 2.473669,
+       "maxrss_bytes": 127582208.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.4406996455000183,
+     "min_wall_s": 0.4143847919999928,
+     "max_wall_s": 0.5592147920000059,
+     "median_cpu_s": 2.407558,
+     "peak_rss_mb": 125.5
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-dec-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 1.8218143329999918,
+       "user_s": 1.6471419999999999,
+       "sys_s": 0.132967,
+       "cpu_s": 1.780109,
+       "maxrss_bytes": 24002560.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.8249043749999885,
+       "user_s": 1.640752,
+       "sys_s": 0.131161,
+       "cpu_s": 1.771913,
+       "maxrss_bytes": 24674304.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.9456109170000104,
+       "user_s": 1.757935,
+       "sys_s": 0.146055,
+       "cpu_s": 1.90399,
+       "maxrss_bytes": 25657344.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.830732083000015,
+       "user_s": 1.646268,
+       "sys_s": 0.13103099999999998,
+       "cpu_s": 1.777299,
+       "maxrss_bytes": 24690688.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.8861184999999807,
+       "user_s": 1.679221,
+       "sys_s": 0.137019,
+       "cpu_s": 1.81624,
+       "maxrss_bytes": 25821184.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.854266832999997,
+       "user_s": 1.6909159999999999,
+       "sys_s": 0.133357,
+       "cpu_s": 1.8242729999999998,
+       "maxrss_bytes": 23871488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.859702666000004,
+       "user_s": 1.665766,
+       "sys_s": 0.137544,
+       "cpu_s": 1.8033100000000002,
+       "maxrss_bytes": 25673728.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.8637951249999958,
+       "user_s": 1.65611,
+       "sys_s": 0.13566799999999998,
+       "cpu_s": 1.7917779999999999,
+       "maxrss_bytes": 24068096.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.8138941249999903,
+       "user_s": 1.634853,
+       "sys_s": 0.131849,
+       "cpu_s": 1.766702,
+       "maxrss_bytes": 24657920.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 2.7270355409999922,
+       "user_s": 1.7200579999999999,
+       "sys_s": 0.141477,
+       "cpu_s": 1.861535,
+       "maxrss_bytes": 25640960.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 1.8569847495000005,
+     "min_wall_s": 1.8138941249999903,
+     "max_wall_s": 2.7270355409999922,
+     "median_cpu_s": 1.797544,
+     "peak_rss_mb": 24.625
+    }
+   ]
+  },
+  {
+   "case": "FLAC \u2192 48 kHz WAV \u2014 s16.flac (318 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-resample-ffmpeg.wav",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 1.3808352500000183,
+       "user_s": 4.707664,
+       "sys_s": 1.076663,
+       "cpu_s": 5.784327,
+       "maxrss_bytes": 18644992.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.4135685840000178,
+       "user_s": 4.738212,
+       "sys_s": 1.134696,
+       "cpu_s": 5.872908,
+       "maxrss_bytes": 18595840.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.366503625000007,
+       "user_s": 4.610688,
+       "sys_s": 1.010102,
+       "cpu_s": 5.6207899999999995,
+       "maxrss_bytes": 18628608.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3302279169999736,
+       "user_s": 4.437311,
+       "sys_s": 0.9952129999999999,
+       "cpu_s": 5.432524,
+       "maxrss_bytes": 18448384.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3051708330000054,
+       "user_s": 4.400558,
+       "sys_s": 0.97861,
+       "cpu_s": 5.379168,
+       "maxrss_bytes": 18497536.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3362915840000085,
+       "user_s": 4.491415,
+       "sys_s": 0.954909,
+       "cpu_s": 5.446324,
+       "maxrss_bytes": 18432000.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3592276250000168,
+       "user_s": 4.539846,
+       "sys_s": 0.975997,
+       "cpu_s": 5.515843,
+       "maxrss_bytes": 18677760.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3245555000000024,
+       "user_s": 4.368342,
+       "sys_s": 0.948109,
+       "cpu_s": 5.316451,
+       "maxrss_bytes": 18710528.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3315951250000069,
+       "user_s": 4.465771,
+       "sys_s": 1.03781,
+       "cpu_s": 5.5035810000000005,
+       "maxrss_bytes": 18563072.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.3373475829999961,
+       "user_s": 4.608742,
+       "sys_s": 0.979254,
+       "cpu_s": 5.587996,
+       "maxrss_bytes": 18530304.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 1.3368195835000023,
+     "min_wall_s": 1.3051708330000054,
+     "max_wall_s": 1.4135685840000178,
+     "median_cpu_s": 5.509712,
+     "peak_rss_mb": 17.84375
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-resample-bav.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.9001451249999946,
+       "user_s": 4.882968,
+       "sys_s": 0.33110999999999996,
+       "cpu_s": 5.214078,
+       "maxrss_bytes": 835534848.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8418053749999785,
+       "user_s": 4.678444,
+       "sys_s": 0.29806099999999996,
+       "cpu_s": 4.9765049999999995,
+       "maxrss_bytes": 838991872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7955292499999871,
+       "user_s": 4.766447,
+       "sys_s": 0.303093,
+       "cpu_s": 5.06954,
+       "maxrss_bytes": 833388544.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8252884169999959,
+       "user_s": 4.838482,
+       "sys_s": 0.300046,
+       "cpu_s": 5.138528,
+       "maxrss_bytes": 843350016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7908450829999936,
+       "user_s": 4.814371,
+       "sys_s": 0.296964,
+       "cpu_s": 5.111335,
+       "maxrss_bytes": 833404928.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.845877416999997,
+       "user_s": 4.873339,
+       "sys_s": 0.30658199999999997,
+       "cpu_s": 5.179920999999999,
+       "maxrss_bytes": 846381056.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.8025337500000091,
+       "user_s": 4.813827,
+       "sys_s": 0.29872499999999996,
+       "cpu_s": 5.112552,
+       "maxrss_bytes": 837779456.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7937690830000008,
+       "user_s": 4.793715,
+       "sys_s": 0.292851,
+       "cpu_s": 5.0865659999999995,
+       "maxrss_bytes": 834650112.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7742029170000251,
+       "user_s": 4.813289,
+       "sys_s": 0.29309399999999997,
+       "cpu_s": 5.106383,
+       "maxrss_bytes": 837828608.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.7944069579999962,
+       "user_s": 4.82092,
+       "sys_s": 0.296049,
+       "cpu_s": 5.116969,
+       "maxrss_bytes": 837861376.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.7990314999999981,
+     "min_wall_s": 0.7742029170000251,
+     "max_wall_s": 0.9001451249999946,
+     "median_cpu_s": 5.111943500000001,
+     "peak_rss_mb": 807.171875
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.flac -ar 48000 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-resample-bav1.wav",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 3.979563167000009,
+       "user_s": 3.759558,
+       "sys_s": 0.189125,
+       "cpu_s": 3.948683,
+       "maxrss_bytes": 666501120.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.9919767500000205,
+       "user_s": 3.730713,
+       "sys_s": 0.204388,
+       "cpu_s": 3.935101,
+       "maxrss_bytes": 675512320.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.932222375000009,
+       "user_s": 3.718347,
+       "sys_s": 0.184307,
+       "cpu_s": 3.902654,
+       "maxrss_bytes": 673415168.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.069481999999994,
+       "user_s": 3.831431,
+       "sys_s": 0.187533,
+       "cpu_s": 4.0189639999999995,
+       "maxrss_bytes": 673611776.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.9271134159999974,
+       "user_s": 3.718658,
+       "sys_s": 0.17260399999999998,
+       "cpu_s": 3.891262,
+       "maxrss_bytes": 669532160.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.059066083000005,
+       "user_s": 3.838063,
+       "sys_s": 0.181864,
+       "cpu_s": 4.019927,
+       "maxrss_bytes": 669433856.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.003119666999993,
+       "user_s": 3.79692,
+       "sys_s": 0.18398599999999998,
+       "cpu_s": 3.980906,
+       "maxrss_bytes": 667418624.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.8893057919999876,
+       "user_s": 3.7088,
+       "sys_s": 0.16178499999999998,
+       "cpu_s": 3.870585,
+       "maxrss_bytes": 669450240.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.018998833000012,
+       "user_s": 3.80841,
+       "sys_s": 0.189612,
+       "cpu_s": 3.9980219999999997,
+       "maxrss_bytes": 673595392.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.8418719590000023,
+       "user_s": 3.65726,
+       "sys_s": 0.161152,
+       "cpu_s": 3.818412,
+       "maxrss_bytes": 666583040.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 3.985769958500015,
+     "min_wall_s": 3.8418719590000023,
+     "max_wall_s": 4.069481999999994,
+     "median_cpu_s": 3.941892,
+     "peak_rss_mb": 644.21875
+    }
+   ]
+  },
+  {
+   "case": "WAV \u2192 FLAC \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-enc-ffmpeg.flac",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 3.752296000000001,
+       "user_s": 3.942625,
+       "sys_s": 0.540125,
+       "cpu_s": 4.48275,
+       "maxrss_bytes": 25149440.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.7585878749999893,
+       "user_s": 3.963439,
+       "sys_s": 0.48764399999999997,
+       "cpu_s": 4.451083000000001,
+       "maxrss_bytes": 25280512.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.758375416999968,
+       "user_s": 3.966183,
+       "sys_s": 0.486212,
+       "cpu_s": 4.452395,
+       "maxrss_bytes": 25264128.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.7200030420000303,
+       "user_s": 3.9208629999999998,
+       "sys_s": 0.5009359999999999,
+       "cpu_s": 4.421799,
+       "maxrss_bytes": 25296896.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.794456749999995,
+       "user_s": 3.973338,
+       "sys_s": 0.516726,
+       "cpu_s": 4.490064,
+       "maxrss_bytes": 25247744.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.7540025420000234,
+       "user_s": 3.9607229999999998,
+       "sys_s": 0.51108,
+       "cpu_s": 4.4718029999999995,
+       "maxrss_bytes": 25214976.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.793624958999999,
+       "user_s": 3.964131,
+       "sys_s": 0.500479,
+       "cpu_s": 4.46461,
+       "maxrss_bytes": 25329664.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.729213583000046,
+       "user_s": 3.954585,
+       "sys_s": 0.48201,
+       "cpu_s": 4.436595,
+       "maxrss_bytes": 25182208.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.675064125000006,
+       "user_s": 3.882394,
+       "sys_s": 0.51162,
+       "cpu_s": 4.394014,
+       "maxrss_bytes": 25346048.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 3.7316324999999892,
+       "user_s": 3.960311,
+       "sys_s": 0.480749,
+       "cpu_s": 4.44106,
+       "maxrss_bytes": 25214976.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 3.7531492710000123,
+     "min_wall_s": 3.675064125000006,
+     "max_wall_s": 3.794456749999995,
+     "median_cpu_s": 4.451739,
+     "peak_rss_mb": 24.171875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-enc-bav.flac",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 1.6306619589999798,
+       "user_s": 5.396987,
+       "sys_s": 0.236426,
+       "cpu_s": 5.633413,
+       "maxrss_bytes": 499826688.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.6796892919999777,
+       "user_s": 5.51647,
+       "sys_s": 0.228464,
+       "cpu_s": 5.744934,
+       "maxrss_bytes": 499957760.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.5851559999999836,
+       "user_s": 5.365569,
+       "sys_s": 0.227823,
+       "cpu_s": 5.593392,
+       "maxrss_bytes": 498991104.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.6690480419999858,
+       "user_s": 5.482693,
+       "sys_s": 0.249159,
+       "cpu_s": 5.731852,
+       "maxrss_bytes": 501334016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.6265617089999864,
+       "user_s": 5.392421,
+       "sys_s": 0.25313399999999997,
+       "cpu_s": 5.645555,
+       "maxrss_bytes": 502644736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.6416219589999628,
+       "user_s": 5.409712,
+       "sys_s": 0.25159,
+       "cpu_s": 5.661302,
+       "maxrss_bytes": 500563968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.682699542000023,
+       "user_s": 5.569605,
+       "sys_s": 0.24187699999999998,
+       "cpu_s": 5.811482,
+       "maxrss_bytes": 500580352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.5769866250000177,
+       "user_s": 5.399205,
+       "sys_s": 0.22960899999999998,
+       "cpu_s": 5.628814,
+       "maxrss_bytes": 505249792.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.6257140839999806,
+       "user_s": 5.433156,
+       "sys_s": 0.236317,
+       "cpu_s": 5.669473,
+       "maxrss_bytes": 502661120.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 1.5786884579999878,
+       "user_s": 5.378122,
+       "sys_s": 0.238808,
+       "cpu_s": 5.61693,
+       "maxrss_bytes": 499613696.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 1.628611833999983,
+     "min_wall_s": 1.5769866250000177,
+     "max_wall_s": 1.682699542000023,
+     "median_cpu_s": 5.6534285,
+     "peak_rss_mb": 481.84375
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/flac-enc-bav1.flac",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 4.442564209000011,
+       "user_s": 4.273171,
+       "sys_s": 0.125616,
+       "cpu_s": 4.398787,
+       "maxrss_bytes": 301694976.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.526237667000032,
+       "user_s": 4.378319,
+       "sys_s": 0.118652,
+       "cpu_s": 4.496971,
+       "maxrss_bytes": 302268416.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.452655583000023,
+       "user_s": 4.3164299999999995,
+       "sys_s": 0.114338,
+       "cpu_s": 4.430768,
+       "maxrss_bytes": 301154304.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.570071333999977,
+       "user_s": 4.357731,
+       "sys_s": 0.137905,
+       "cpu_s": 4.495636,
+       "maxrss_bytes": 306184192.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.647555833000013,
+       "user_s": 4.441724,
+       "sys_s": 0.144211,
+       "cpu_s": 4.585935,
+       "maxrss_bytes": 302891008.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.448950000000025,
+       "user_s": 4.302675,
+       "sys_s": 0.121433,
+       "cpu_s": 4.4241079999999995,
+       "maxrss_bytes": 302940160.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.439168749999965,
+       "user_s": 4.288705,
+       "sys_s": 0.121372,
+       "cpu_s": 4.410077,
+       "maxrss_bytes": 301252608.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.484620584000027,
+       "user_s": 4.339685,
+       "sys_s": 0.117878,
+       "cpu_s": 4.457563,
+       "maxrss_bytes": 303153152.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.375743542000009,
+       "user_s": 4.246234,
+       "sys_s": 0.11333299999999999,
+       "cpu_s": 4.359567,
+       "maxrss_bytes": 301678592.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 4.505628541000021,
+       "user_s": 4.339518,
+       "sys_s": 0.12572999999999998,
+       "cpu_s": 4.465248,
+       "maxrss_bytes": 303644672.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 4.468638083500025,
+     "min_wall_s": 4.375743542000009,
+     "max_wall_s": 4.647555833000013,
+     "median_cpu_s": 4.4441655,
+     "peak_rss_mb": 292.0
+    }
+   ]
+  },
+  {
+   "case": "volumedetect, -f null \u2014 s16.wav (635 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel info -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volumedetect -f null -",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.33473204199998463,
+       "user_s": 0.531326,
+       "sys_s": 0.383644,
+       "cpu_s": 0.91497,
+       "maxrss_bytes": 17809408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3114981249999573,
+       "user_s": 0.5030589999999999,
+       "sys_s": 0.360755,
+       "cpu_s": 0.8638139999999999,
+       "maxrss_bytes": 17825792.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.35892437500001506,
+       "user_s": 0.537616,
+       "sys_s": 0.397351,
+       "cpu_s": 0.934967,
+       "maxrss_bytes": 18087936.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3203226249999602,
+       "user_s": 0.511548,
+       "sys_s": 0.37093299999999996,
+       "cpu_s": 0.882481,
+       "maxrss_bytes": 17989632.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3030589579999514,
+       "user_s": 0.491732,
+       "sys_s": 0.356996,
+       "cpu_s": 0.8487279999999999,
+       "maxrss_bytes": 17809408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.33616850000004206,
+       "user_s": 0.528377,
+       "sys_s": 0.415809,
+       "cpu_s": 0.944186,
+       "maxrss_bytes": 17874944.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.36605566599996564,
+       "user_s": 0.585815,
+       "sys_s": 0.4684,
+       "cpu_s": 1.054215,
+       "maxrss_bytes": 17874944.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3347755419999885,
+       "user_s": 0.525286,
+       "sys_s": 0.41462299999999996,
+       "cpu_s": 0.939909,
+       "maxrss_bytes": 17809408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.32630641700001206,
+       "user_s": 0.508262,
+       "sys_s": 0.379003,
+       "cpu_s": 0.887265,
+       "maxrss_bytes": 17940480.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.388166291999994,
+       "user_s": 0.597255,
+       "sys_s": 0.426498,
+       "cpu_s": 1.023753,
+       "maxrss_bytes": 17891328.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.33475379199998656,
+     "min_wall_s": 0.3030589579999514,
+     "max_wall_s": 0.388166291999994,
+     "median_cpu_s": 0.9249685,
+     "peak_rss_mb": 17.25
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volumedetect -f null -",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.10568333300000177,
+       "user_s": 0.584715,
+       "sys_s": 0.121529,
+       "cpu_s": 0.706244,
+       "maxrss_bytes": 74366976.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11130695800000012,
+       "user_s": 0.583998,
+       "sys_s": 0.11927,
+       "cpu_s": 0.703268,
+       "maxrss_bytes": 70123520.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.10922624999994923,
+       "user_s": 0.595905,
+       "sys_s": 0.12404799999999999,
+       "cpu_s": 0.7199530000000001,
+       "maxrss_bytes": 70516736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.10597891599996956,
+       "user_s": 0.5994419999999999,
+       "sys_s": 0.12432,
+       "cpu_s": 0.7237619999999999,
+       "maxrss_bytes": 70385664.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.10295583300000999,
+       "user_s": 0.603783,
+       "sys_s": 0.121514,
+       "cpu_s": 0.725297,
+       "maxrss_bytes": 70418432.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11716287500001954,
+       "user_s": 0.618077,
+       "sys_s": 0.126613,
+       "cpu_s": 0.74469,
+       "maxrss_bytes": 70483968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1102376669999785,
+       "user_s": 0.608649,
+       "sys_s": 0.123693,
+       "cpu_s": 0.732342,
+       "maxrss_bytes": 74301440.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.10985537499999509,
+       "user_s": 0.595402,
+       "sys_s": 0.125363,
+       "cpu_s": 0.720765,
+       "maxrss_bytes": 74186752.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11474070799999936,
+       "user_s": 0.599989,
+       "sys_s": 0.11706499999999999,
+       "cpu_s": 0.717054,
+       "maxrss_bytes": 70369280.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.10827741600002128,
+       "user_s": 0.613119,
+       "sys_s": 0.124444,
+       "cpu_s": 0.737563,
+       "maxrss_bytes": 70320128.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.10954081249997216,
+     "min_wall_s": 0.10295583300000999,
+     "max_wall_s": 0.11716287500001954,
+     "median_cpu_s": 0.7222635,
+     "peak_rss_mb": 70.921875
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/s16.wav -af volumedetect -f null -",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.4068694999999707,
+       "user_s": 0.345732,
+       "sys_s": 0.058393999999999995,
+       "cpu_s": 0.404126,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4168051670000068,
+       "user_s": 0.34990899999999997,
+       "sys_s": 0.062563,
+       "cpu_s": 0.41247199999999995,
+       "maxrss_bytes": 12124160.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.41051237499999615,
+       "user_s": 0.347319,
+       "sys_s": 0.060042,
+       "cpu_s": 0.407361,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4039467090000244,
+       "user_s": 0.34216799999999997,
+       "sys_s": 0.059032999999999995,
+       "cpu_s": 0.401201,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.40086983300000156,
+       "user_s": 0.33974299999999996,
+       "sys_s": 0.05824,
+       "cpu_s": 0.397983,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4100154589999647,
+       "user_s": 0.345944,
+       "sys_s": 0.061589,
+       "cpu_s": 0.407533,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.42471579100003964,
+       "user_s": 0.35656,
+       "sys_s": 0.065068,
+       "cpu_s": 0.421628,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.4206176669999877,
+       "user_s": 0.353531,
+       "sys_s": 0.064169,
+       "cpu_s": 0.41769999999999996,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.42544116600004145,
+       "user_s": 0.357378,
+       "sys_s": 0.065062,
+       "cpu_s": 0.42244,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.40648541699999896,
+       "user_s": 0.343267,
+       "sys_s": 0.059787,
+       "cpu_s": 0.40305399999999997,
+       "maxrss_bytes": 11599872.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.41026391699998044,
+     "min_wall_s": 0.40086983300000156,
+     "max_wall_s": 0.42544116600004145,
+     "median_cpu_s": 0.407447,
+     "peak_rss_mb": 11.5625
+    }
+   ]
+  },
+  {
+   "case": "Y4M crop=640:360:0:0 \u2014 v720.y4m (829 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf crop=640:360:0:0 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/crop-ffmpeg.y4m",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.07486629200002426,
+       "user_s": 0.028405999999999997,
+       "sys_s": 0.076748,
+       "cpu_s": 0.105154,
+       "maxrss_bytes": 23494656.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24053850000001376,
+       "user_s": 0.031481999999999996,
+       "sys_s": 0.105933,
+       "cpu_s": 0.137415,
+       "maxrss_bytes": 22102016.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.06999841600003265,
+       "user_s": 0.028645,
+       "sys_s": 0.073935,
+       "cpu_s": 0.10258,
+       "maxrss_bytes": 23461888.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07066012500001762,
+       "user_s": 0.028714,
+       "sys_s": 0.075746,
+       "cpu_s": 0.10446,
+       "maxrss_bytes": 26214400.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07908408299999792,
+       "user_s": 0.034245,
+       "sys_s": 0.079613,
+       "cpu_s": 0.113858,
+       "maxrss_bytes": 52854784.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07333012499998404,
+       "user_s": 0.028697999999999998,
+       "sys_s": 0.078612,
+       "cpu_s": 0.10731,
+       "maxrss_bytes": 26263552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07270887500004619,
+       "user_s": 0.029896,
+       "sys_s": 0.075752,
+       "cpu_s": 0.10564799999999999,
+       "maxrss_bytes": 51445760.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07538270799994962,
+       "user_s": 0.030514999999999997,
+       "sys_s": 0.07608899999999999,
+       "cpu_s": 0.10660399999999999,
+       "maxrss_bytes": 52756480.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.29092141699999274,
+       "user_s": 0.034089999999999995,
+       "sys_s": 0.093487,
+       "cpu_s": 0.127577,
+       "maxrss_bytes": 55623680.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07139087500002006,
+       "user_s": 0.029998,
+       "sys_s": 0.07735299999999999,
+       "cpu_s": 0.10735099999999999,
+       "maxrss_bytes": 27656192.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.07409820850000415,
+     "min_wall_s": 0.06999841600003265,
+     "max_wall_s": 0.29092141699999274,
+     "median_cpu_s": 0.106957,
+     "peak_rss_mb": 53.046875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf crop=640:360:0:0 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/crop-bav.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.07092104200000904,
+       "user_s": 0.073988,
+       "sys_s": 0.198619,
+       "cpu_s": 0.272607,
+       "maxrss_bytes": 144736256.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.06730258300001424,
+       "user_s": 0.08057299999999999,
+       "sys_s": 0.211703,
+       "cpu_s": 0.292276,
+       "maxrss_bytes": 138559488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.058619625000005726,
+       "user_s": 0.08519299999999999,
+       "sys_s": 0.218043,
+       "cpu_s": 0.30323599999999995,
+       "maxrss_bytes": 136413184.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1269869580000318,
+       "user_s": 0.091932,
+       "sys_s": 0.24912499999999999,
+       "cpu_s": 0.341057,
+       "maxrss_bytes": 138543104.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.05796133300003703,
+       "user_s": 0.085601,
+       "sys_s": 0.211752,
+       "cpu_s": 0.297353,
+       "maxrss_bytes": 128090112.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.05908079200003158,
+       "user_s": 0.080193,
+       "sys_s": 0.21273599999999998,
+       "cpu_s": 0.292929,
+       "maxrss_bytes": 128106496.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.06940716700000849,
+       "user_s": 0.080784,
+       "sys_s": 0.204394,
+       "cpu_s": 0.285178,
+       "maxrss_bytes": 136413184.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.05950408299997889,
+       "user_s": 0.075917,
+       "sys_s": 0.209539,
+       "cpu_s": 0.285456,
+       "maxrss_bytes": 136429568.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.06636529200000041,
+       "user_s": 0.092095,
+       "sys_s": 0.239474,
+       "cpu_s": 0.331569,
+       "maxrss_bytes": 153059328.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.06544604100002971,
+       "user_s": 0.069834,
+       "sys_s": 0.191662,
+       "cpu_s": 0.261496,
+       "maxrss_bytes": 128106496.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.06590566650001506,
+     "min_wall_s": 0.05796133300003703,
+     "max_wall_s": 0.1269869580000318,
+     "median_cpu_s": 0.2926025,
+     "peak_rss_mb": 145.96875
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf crop=640:360:0:0 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/crop-bav1.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.16707649999995056,
+       "user_s": 0.014629,
+       "sys_s": 0.068384,
+       "cpu_s": 0.083013,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1340292919999797,
+       "user_s": 0.014265,
+       "sys_s": 0.06766,
+       "cpu_s": 0.081925,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.0943816249999827,
+       "user_s": 0.015681,
+       "sys_s": 0.076915,
+       "cpu_s": 0.092596,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08847420800003647,
+       "user_s": 0.013309999999999999,
+       "sys_s": 0.067926,
+       "cpu_s": 0.081236,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.0883084589999612,
+       "user_s": 0.012818,
+       "sys_s": 0.065494,
+       "cpu_s": 0.07831199999999999,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.32091458299998976,
+       "user_s": 0.015784,
+       "sys_s": 0.07926,
+       "cpu_s": 0.09504399999999999,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1436997920000067,
+       "user_s": 0.012544,
+       "sys_s": 0.067005,
+       "cpu_s": 0.079549,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07877124999998841,
+       "user_s": 0.012296,
+       "sys_s": 0.06537899999999999,
+       "cpu_s": 0.077675,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.07925779099997499,
+       "user_s": 0.012523999999999999,
+       "sys_s": 0.065315,
+       "cpu_s": 0.07783899999999999,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08304337499998837,
+       "user_s": 0.01332,
+       "sys_s": 0.06827,
+       "cpu_s": 0.08159,
+       "maxrss_bytes": 19316736.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.09142791650000959,
+     "min_wall_s": 0.07877124999998841,
+     "max_wall_s": 0.32091458299998976,
+     "median_cpu_s": 0.081413,
+     "peak_rss_mb": 18.421875
+    }
+   ]
+  },
+  {
+   "case": "Y4M hflip \u2014 v720.y4m (829 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf hflip ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/hflip-ffmpeg.y4m",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.1592319169999996,
+       "user_s": 0.356943,
+       "sys_s": 0.20571099999999998,
+       "cpu_s": 0.562654,
+       "maxrss_bytes": 74170368.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1934635420000177,
+       "user_s": 0.348744,
+       "sys_s": 0.198687,
+       "cpu_s": 0.547431,
+       "maxrss_bytes": 72957952.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.13130016599995997,
+       "user_s": 0.35561499999999996,
+       "sys_s": 0.20022399999999999,
+       "cpu_s": 0.555839,
+       "maxrss_bytes": 71467008.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.19144345899997006,
+       "user_s": 0.34931,
+       "sys_s": 0.19910999999999998,
+       "cpu_s": 0.54842,
+       "maxrss_bytes": 69943296.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.18874791600001117,
+       "user_s": 0.38876299999999997,
+       "sys_s": 0.220874,
+       "cpu_s": 0.609637,
+       "maxrss_bytes": 77119488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.16567608299999392,
+       "user_s": 0.384666,
+       "sys_s": 0.21236,
+       "cpu_s": 0.5970260000000001,
+       "maxrss_bytes": 72040448.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.18501774999998588,
+       "user_s": 0.361043,
+       "sys_s": 0.208646,
+       "cpu_s": 0.569689,
+       "maxrss_bytes": 73154560.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.18186208299999862,
+       "user_s": 0.378212,
+       "sys_s": 0.2128,
+       "cpu_s": 0.591012,
+       "maxrss_bytes": 71139328.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.17757204200000842,
+       "user_s": 0.394121,
+       "sys_s": 0.21856699999999998,
+       "cpu_s": 0.612688,
+       "maxrss_bytes": 67846144.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.179138584000043,
+       "user_s": 0.35914399999999996,
+       "sys_s": 0.20060699999999998,
+       "cpu_s": 0.5597509999999999,
+       "maxrss_bytes": 72744960.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.18050033350002082,
+     "min_wall_s": 0.13130016599995997,
+     "max_wall_s": 0.1934635420000177,
+     "median_cpu_s": 0.5661715,
+     "peak_rss_mb": 73.546875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf hflip ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/hflip-bav.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.2333167500000286,
+       "user_s": 0.142094,
+       "sys_s": 0.289352,
+       "cpu_s": 0.431446,
+       "maxrss_bytes": 169738240.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.17206950000002053,
+       "user_s": 0.14879199999999998,
+       "sys_s": 0.318889,
+       "cpu_s": 0.46768099999999996,
+       "maxrss_bytes": 161431552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2377880000000232,
+       "user_s": 0.153977,
+       "sys_s": 0.32973399999999997,
+       "cpu_s": 0.483711,
+       "maxrss_bytes": 153108480.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2431006660000321,
+       "user_s": 0.14676899999999998,
+       "sys_s": 0.31461,
+       "cpu_s": 0.461379,
+       "maxrss_bytes": 161431552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.21208204200002,
+       "user_s": 0.15047,
+       "sys_s": 0.307784,
+       "cpu_s": 0.458254,
+       "maxrss_bytes": 161431552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.23060633400001507,
+       "user_s": 0.164023,
+       "sys_s": 0.338869,
+       "cpu_s": 0.502892,
+       "maxrss_bytes": 169754624.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24723083300000326,
+       "user_s": 0.159789,
+       "sys_s": 0.328953,
+       "cpu_s": 0.488742,
+       "maxrss_bytes": 169754624.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.19722441600004004,
+       "user_s": 0.137227,
+       "sys_s": 0.313899,
+       "cpu_s": 0.45112599999999997,
+       "maxrss_bytes": 144785408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2447449580000125,
+       "user_s": 0.14829699999999998,
+       "sys_s": 0.32761,
+       "cpu_s": 0.47590699999999997,
+       "maxrss_bytes": 161431552.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.16573545900001818,
+       "user_s": 0.14690699999999998,
+       "sys_s": 0.306996,
+       "cpu_s": 0.45390299999999995,
+       "maxrss_bytes": 153108480.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.23196154200002184,
+     "min_wall_s": 0.16573545900001818,
+     "max_wall_s": 0.24723083300000326,
+     "median_cpu_s": 0.46453,
+     "peak_rss_mb": 161.890625
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf hflip ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/hflip-bav1.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.2077875420000055,
+       "user_s": 0.029715,
+       "sys_s": 0.117338,
+       "cpu_s": 0.147053,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1853726670000242,
+       "user_s": 0.029352999999999997,
+       "sys_s": 0.11454299999999999,
+       "cpu_s": 0.143896,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.22046104099996455,
+       "user_s": 0.030007,
+       "sys_s": 0.121946,
+       "cpu_s": 0.151953,
+       "maxrss_bytes": 19283968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.161717082999985,
+       "user_s": 0.029939,
+       "sys_s": 0.128067,
+       "cpu_s": 0.15800599999999998,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2286687499999971,
+       "user_s": 0.030164,
+       "sys_s": 0.1306,
+       "cpu_s": 0.160764,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1740032079999878,
+       "user_s": 0.031707,
+       "sys_s": 0.134292,
+       "cpu_s": 0.165999,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.16247341600001164,
+       "user_s": 0.029823,
+       "sys_s": 0.12871,
+       "cpu_s": 0.15853299999999998,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.22232095800001161,
+       "user_s": 0.030771,
+       "sys_s": 0.130154,
+       "cpu_s": 0.16092499999999998,
+       "maxrss_bytes": 19300352.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1729306670000028,
+       "user_s": 0.033113,
+       "sys_s": 0.136005,
+       "cpu_s": 0.169118,
+       "maxrss_bytes": 19283968.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.17756054200003746,
+       "user_s": 0.029328,
+       "sys_s": 0.114756,
+       "cpu_s": 0.144084,
+       "maxrss_bytes": 19283968.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.18146660450003083,
+     "min_wall_s": 0.161717082999985,
+     "max_wall_s": 0.2286687499999971,
+     "median_cpu_s": 0.15826949999999998,
+     "peak_rss_mb": 18.40625
+    }
+   ]
+  },
+  {
+   "case": "Y4M scale=640:360 (bilinear) \u2014 v720.y4m (829 MB)",
+   "runs": 10,
+   "warmup": 1,
+   "results": [
+    {
+     "name": "ffmpeg",
+     "argv": "ffmpeg -nostdin -hide_banner -nostats -loglevel error -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf scale=640:360 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/scale-ffmpeg.y4m",
+     "note": "reference output",
+     "samples": [
+      {
+       "wall_s": 0.11072062499999902,
+       "user_s": 0.316903,
+       "sys_s": 0.130359,
+       "cpu_s": 0.447262,
+       "maxrss_bytes": 59392000.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11136912500001017,
+       "user_s": 0.309639,
+       "sys_s": 0.12578699999999998,
+       "cpu_s": 0.435426,
+       "maxrss_bytes": 60735488.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.111364291999962,
+       "user_s": 0.30869399999999997,
+       "sys_s": 0.125389,
+       "cpu_s": 0.434083,
+       "maxrss_bytes": 55017472.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11695912499999395,
+       "user_s": 0.31443299999999996,
+       "sys_s": 0.128373,
+       "cpu_s": 0.4428059999999999,
+       "maxrss_bytes": 57933824.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11164591700003257,
+       "user_s": 0.312647,
+       "sys_s": 0.126849,
+       "cpu_s": 0.439496,
+       "maxrss_bytes": 58523648.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.1118062089999512,
+       "user_s": 0.295993,
+       "sys_s": 0.12418299999999999,
+       "cpu_s": 0.420176,
+       "maxrss_bytes": 55246848.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.12768887499998982,
+       "user_s": 0.32604299999999997,
+       "sys_s": 0.132461,
+       "cpu_s": 0.45850399999999997,
+       "maxrss_bytes": 59392000.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11045012499999984,
+       "user_s": 0.31282899999999997,
+       "sys_s": 0.127381,
+       "cpu_s": 0.44021,
+       "maxrss_bytes": 55197696.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11363016599995035,
+       "user_s": 0.31013599999999997,
+       "sys_s": 0.127085,
+       "cpu_s": 0.43722099999999997,
+       "maxrss_bytes": 57884672.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.18127504199998157,
+       "user_s": 0.29742599999999997,
+       "sys_s": 0.131065,
+       "cpu_s": 0.42849099999999996,
+       "maxrss_bytes": 59424768.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.11172606299999188,
+     "min_wall_s": 0.11045012499999984,
+     "max_wall_s": 0.18127504199998157,
+     "median_cpu_s": 0.4383585,
+     "peak_rss_mb": 57.921875
+    },
+    {
+     "name": "bav (all cores)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf scale=640:360 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/scale-bav.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.13997987499999454,
+       "user_s": 0.35459199999999996,
+       "sys_s": 0.210661,
+       "cpu_s": 0.565253,
+       "maxrss_bytes": 194609152.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.09285170800001197,
+       "user_s": 0.308496,
+       "sys_s": 0.200377,
+       "cpu_s": 0.508873,
+       "maxrss_bytes": 194789376.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08857799999998406,
+       "user_s": 0.354475,
+       "sys_s": 0.189334,
+       "cpu_s": 0.543809,
+       "maxrss_bytes": 193937408.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08987583399999721,
+       "user_s": 0.349054,
+       "sys_s": 0.19964099999999999,
+       "cpu_s": 0.5486949999999999,
+       "maxrss_bytes": 194396160.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.11372599999998556,
+       "user_s": 0.354969,
+       "sys_s": 0.188268,
+       "cpu_s": 0.543237,
+       "maxrss_bytes": 194084864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.14272587499999645,
+       "user_s": 0.36338499999999996,
+       "sys_s": 0.201784,
+       "cpu_s": 0.5651689999999999,
+       "maxrss_bytes": 195510272.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08784187500003782,
+       "user_s": 0.348661,
+       "sys_s": 0.203421,
+       "cpu_s": 0.552082,
+       "maxrss_bytes": 195559424.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08814375000002883,
+       "user_s": 0.35226799999999997,
+       "sys_s": 0.19919199999999998,
+       "cpu_s": 0.55146,
+       "maxrss_bytes": 193658880.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08499633299999232,
+       "user_s": 0.349393,
+       "sys_s": 0.19900299999999999,
+       "cpu_s": 0.548396,
+       "maxrss_bytes": 197820416.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.08560624999995525,
+       "user_s": 0.332462,
+       "sys_s": 0.190987,
+       "cpu_s": 0.5234489999999999,
+       "maxrss_bytes": 197787648.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.08922691699999064,
+     "min_wall_s": 0.08499633299999232,
+     "max_wall_s": 0.14272587499999645,
+     "median_cpu_s": 0.5485454999999999,
+     "peak_rss_mb": 188.65625
+    },
+    {
+     "name": "bav (1 thread)",
+     "argv": "./bav -y -i ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/v720.y4m -vf scale=640:360 ~/conductor/workspaces/scratch-missoula/kyiv/.context/tmp/blood-projects-data/av-bench/bench-out/scale-bav1.y4m",
+     "note": "",
+     "samples": [
+      {
+       "wall_s": 0.244504500000005,
+       "user_s": 0.16535999999999998,
+       "sys_s": 0.07554899999999999,
+       "cpu_s": 0.24090899999999998,
+       "maxrss_bytes": 21102592.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2510164159999704,
+       "user_s": 0.164954,
+       "sys_s": 0.075878,
+       "cpu_s": 0.240832,
+       "maxrss_bytes": 21364736.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.28369245800001863,
+       "user_s": 0.172233,
+       "sys_s": 0.077302,
+       "cpu_s": 0.249535,
+       "maxrss_bytes": 21102592.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2502551250000238,
+       "user_s": 0.171878,
+       "sys_s": 0.076098,
+       "cpu_s": 0.247976,
+       "maxrss_bytes": 22544384.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.23355545799995525,
+       "user_s": 0.157333,
+       "sys_s": 0.074102,
+       "cpu_s": 0.231435,
+       "maxrss_bytes": 22052864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24479316599996537,
+       "user_s": 0.16594399999999998,
+       "sys_s": 0.076392,
+       "cpu_s": 0.242336,
+       "maxrss_bytes": 22790144.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.2510535420000224,
+       "user_s": 0.170669,
+       "sys_s": 0.077332,
+       "cpu_s": 0.24800099999999997,
+       "maxrss_bytes": 22052864.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.28408999999999196,
+       "user_s": 0.160389,
+       "sys_s": 0.07592399999999999,
+       "cpu_s": 0.236313,
+       "maxrss_bytes": 22773760.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.3068248330000074,
+       "user_s": 0.178597,
+       "sys_s": 0.07928099999999999,
+       "cpu_s": 0.257878,
+       "maxrss_bytes": 22904832.0,
+       "exit": 0.0,
+       "timeout": false
+      },
+      {
+       "wall_s": 0.24118400000003248,
+       "user_s": 0.162622,
+       "sys_s": 0.075458,
+       "cpu_s": 0.23807999999999999,
+       "maxrss_bytes": 22052864.0,
+       "exit": 0.0,
+       "timeout": false
+      }
+     ],
+     "status": "ok",
+     "reason": "",
+     "median_wall_s": 0.2506357704999971,
+     "min_wall_s": 0.23355545799995525,
+     "max_wall_s": 0.3068248330000074,
+     "median_cpu_s": 0.2416225,
+     "peak_rss_mb": 21.84375
+    }
+   ]
+  }
+ ]
+}

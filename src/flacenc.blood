@@ -1,0 +1,243 @@
+/// Parallel FLAC encoding: each job encodes whole 4096-sample blocks with its own `pkg/flac`
+/// encoder, then renumbers its frames (frame number, header CRC-8, frame CRC-16) to their
+/// place in the stream. The stream MD5 and STREAMINFO are kept by the main thread.
+namespace bav
+
+pub struct EncJob {
+    pub format: flac.Format,
+    pub pcm: Vec<u8>,
+    /// stream index of the job's first block
+    pub base: u64,
+}
+
+pub struct EncPart {
+    pub data: std.bytes.Bytes,
+    pub min_frame: u64,
+    pub max_frame: u64,
+    pub error: str,
+}
+
+fn crc16_table() -> Vec<u32> {
+    let t: Vec<u32> = Vec.filled(256, 0u32)
+    for i in 0..256 {
+        let c: u32 = (i.to_u32() << 8)
+        for _ in 0..8 { c = if (c & 0x8000u32) != 0 { ((c << 1) ^ 0x8005u32) & 0xFFFFu32 } else { (c << 1) & 0xFFFFu32 } }
+        t[i] = c
+    }
+    t
+}
+
+fn crc16(t: Vec<u32>, d: [u8]) -> u32 {
+    let c: u32 = 0
+    for x in d { c = ((c << 8) & 0xFFFFu32) ^ t[(((c >> 8) ^ x.to_u32()) & 255u32).to_u64()] }
+    c
+}
+
+/// FLAC's UTF-8-style frame number.
+pub fn push_coded(mut b: std.bytes.Bytes, n: u64) {
+    if n < 0x80 { b.push_byte(n.to_u8()); return }
+    let len: u64 = if n < 0x800 { 2 } else if n < 0x10000 { 3 } else if n < 0x200000 { 4 } else if n < 0x4000000 { 5 } else { 6 }
+    let lead: u64 = (0xFF00 >> len) & 0xFF
+    b.push_byte((lead | (n >> (6 * (len - 1)))).to_u8())
+    for k in 1..len { b.push_byte((0x80 | ((n >> (6 * (len - 1 - k))) & 0x3F)).to_u8()) }
+}
+
+fn coded_len(c: u8) -> u64 {
+    if c < 0x80 { 1 } else if (c & 0xE0) == 0xC0 { 2 } else if (c & 0xF0) == 0xE0 { 3 } else if (c & 0xF8) == 0xF0 { 4 } else if (c & 0xFC) == 0xF8 { 5 } else { 6 }
+}
+
+pub fn run_enc(j: EncJob) -> EncPart {
+    let part = EncPart { data: std.bytes.Bytes.with_capacity(j.pcm.len() / 2 + 1024), min_frame: 0xFFFFFF, max_frame: 0, error: "" }
+    let e = flac.Encoder.new(j.format) catch { err => { part.error = "FLAC encoder: $err"; return part } }
+    let stride = j.format.channels.to_u64() * (if j.format.bits_per_sample > 16 { 3 } else { 2 })
+    let block = 4096 * stride
+    let t = crc16_table()
+    let pkt: Vec<u8> = Vec.with_capacity_u8(e.max_encoded_frame_bytes())
+    let at: u64 = 0
+    let idx = j.base
+    let p = j.pcm.view_of()
+    let frame = std.bytes.Bytes.with_capacity(e.max_encoded_frame_bytes() + 16)
+    while at < p.len() {
+        let len = std.num.min(block, p.len() - at)
+        let r = try e.encode_frame_into(p[at..at + len], mut pkt)
+        match r {
+            .Ok(_) => {},
+            .Err(err) => { part.error = "FLAC encoder: $err"; return part },
+        }
+        // header: 4 fixed bytes, the coded frame number, optional size/rate bytes, CRC-8
+        let h = flac_header_len(pkt.view_of(), 0)
+        if h == 0 { part.error = "internal: unexpected FLAC frame header"; return part }
+        let old = coded_len(pkt[4])
+        frame.clear()
+        for k in 0..4 { frame.push_byte(pkt[k]) }
+        push_coded(mut frame, idx)
+        for k in 4 + old..h - 1 { frame.push_byte(pkt[k]) }
+        let fv = frame.view_of()
+        frame.push_byte(crc8(fv, 0, fv.len()))
+        for k in h..pkt.len() - 2 { frame.push_byte(pkt[k]) }
+        let c = crc16(t, frame.view_of())
+        frame.push_byte((c >> 8).to_u8())
+        frame.push_byte((c & 255u32).to_u8())
+        let n = frame.len()
+        if n < part.min_frame { part.min_frame = n }
+        if n > part.max_frame { part.max_frame = n }
+        part.data.push_bytes(frame.view_of())
+        at += len
+        idx += 1
+    }
+    part
+}
+
+/// Streaming MD5 (RFC 1321) of the PCM, for STREAMINFO.
+pub struct Md5 {
+    pub h: Vec<u32>,
+    pub tail: Vec<u8>,
+    pub len: u64,
+}
+
+pub fn Md5.new() -> Md5 { Md5 { h: [0x67452301u32, 0xefcdab89u32, 0x98badcfeu32, 0x10325476u32], tail: [], len: 0 } }
+
+@inline(always) @overflow(wrap)
+fn md5_step(a: u32, b: u32, f: u32, x: u32, k: u32, s: u32) -> u32 { b + (a + f + x + k).rotate_left(s) }
+
+/// One 64-byte block (RFC 1321 §3.4), unrolled.
+@overflow(wrap)
+fn md5_block(mut h: Vec<u32>, m: [u8], at: u64) {
+    let a = h[0]
+    let b = h[1]
+    let c = h[2]
+    let d = h[3]
+    let x0 = std.bytes.load_u32_le(m, at + 0)
+    let x1 = std.bytes.load_u32_le(m, at + 4)
+    let x2 = std.bytes.load_u32_le(m, at + 8)
+    let x3 = std.bytes.load_u32_le(m, at + 12)
+    let x4 = std.bytes.load_u32_le(m, at + 16)
+    let x5 = std.bytes.load_u32_le(m, at + 20)
+    let x6 = std.bytes.load_u32_le(m, at + 24)
+    let x7 = std.bytes.load_u32_le(m, at + 28)
+    let x8 = std.bytes.load_u32_le(m, at + 32)
+    let x9 = std.bytes.load_u32_le(m, at + 36)
+    let x10 = std.bytes.load_u32_le(m, at + 40)
+    let x11 = std.bytes.load_u32_le(m, at + 44)
+    let x12 = std.bytes.load_u32_le(m, at + 48)
+    let x13 = std.bytes.load_u32_le(m, at + 52)
+    let x14 = std.bytes.load_u32_le(m, at + 56)
+    let x15 = std.bytes.load_u32_le(m, at + 60)
+    a = md5_step(a, b, (d ^ (b & (c ^ d))), x0, 0xd76aa478u32, 7)
+    d = md5_step(d, a, (c ^ (a & (b ^ c))), x1, 0xe8c7b756u32, 12)
+    c = md5_step(c, d, (b ^ (d & (a ^ b))), x2, 0x242070dbu32, 17)
+    b = md5_step(b, c, (a ^ (c & (d ^ a))), x3, 0xc1bdceeeu32, 22)
+    a = md5_step(a, b, (d ^ (b & (c ^ d))), x4, 0xf57c0fafu32, 7)
+    d = md5_step(d, a, (c ^ (a & (b ^ c))), x5, 0x4787c62au32, 12)
+    c = md5_step(c, d, (b ^ (d & (a ^ b))), x6, 0xa8304613u32, 17)
+    b = md5_step(b, c, (a ^ (c & (d ^ a))), x7, 0xfd469501u32, 22)
+    a = md5_step(a, b, (d ^ (b & (c ^ d))), x8, 0x698098d8u32, 7)
+    d = md5_step(d, a, (c ^ (a & (b ^ c))), x9, 0x8b44f7afu32, 12)
+    c = md5_step(c, d, (b ^ (d & (a ^ b))), x10, 0xffff5bb1u32, 17)
+    b = md5_step(b, c, (a ^ (c & (d ^ a))), x11, 0x895cd7beu32, 22)
+    a = md5_step(a, b, (d ^ (b & (c ^ d))), x12, 0x6b901122u32, 7)
+    d = md5_step(d, a, (c ^ (a & (b ^ c))), x13, 0xfd987193u32, 12)
+    c = md5_step(c, d, (b ^ (d & (a ^ b))), x14, 0xa679438eu32, 17)
+    b = md5_step(b, c, (a ^ (c & (d ^ a))), x15, 0x49b40821u32, 22)
+    a = md5_step(a, b, (c ^ (d & (b ^ c))), x1, 0xf61e2562u32, 5)
+    d = md5_step(d, a, (b ^ (c & (a ^ b))), x6, 0xc040b340u32, 9)
+    c = md5_step(c, d, (a ^ (b & (d ^ a))), x11, 0x265e5a51u32, 14)
+    b = md5_step(b, c, (d ^ (a & (c ^ d))), x0, 0xe9b6c7aau32, 20)
+    a = md5_step(a, b, (c ^ (d & (b ^ c))), x5, 0xd62f105du32, 5)
+    d = md5_step(d, a, (b ^ (c & (a ^ b))), x10, 0x02441453u32, 9)
+    c = md5_step(c, d, (a ^ (b & (d ^ a))), x15, 0xd8a1e681u32, 14)
+    b = md5_step(b, c, (d ^ (a & (c ^ d))), x4, 0xe7d3fbc8u32, 20)
+    a = md5_step(a, b, (c ^ (d & (b ^ c))), x9, 0x21e1cde6u32, 5)
+    d = md5_step(d, a, (b ^ (c & (a ^ b))), x14, 0xc33707d6u32, 9)
+    c = md5_step(c, d, (a ^ (b & (d ^ a))), x3, 0xf4d50d87u32, 14)
+    b = md5_step(b, c, (d ^ (a & (c ^ d))), x8, 0x455a14edu32, 20)
+    a = md5_step(a, b, (c ^ (d & (b ^ c))), x13, 0xa9e3e905u32, 5)
+    d = md5_step(d, a, (b ^ (c & (a ^ b))), x2, 0xfcefa3f8u32, 9)
+    c = md5_step(c, d, (a ^ (b & (d ^ a))), x7, 0x676f02d9u32, 14)
+    b = md5_step(b, c, (d ^ (a & (c ^ d))), x12, 0x8d2a4c8au32, 20)
+    a = md5_step(a, b, (b ^ c ^ d), x5, 0xfffa3942u32, 4)
+    d = md5_step(d, a, (a ^ b ^ c), x8, 0x8771f681u32, 11)
+    c = md5_step(c, d, (d ^ a ^ b), x11, 0x6d9d6122u32, 16)
+    b = md5_step(b, c, (c ^ d ^ a), x14, 0xfde5380cu32, 23)
+    a = md5_step(a, b, (b ^ c ^ d), x1, 0xa4beea44u32, 4)
+    d = md5_step(d, a, (a ^ b ^ c), x4, 0x4bdecfa9u32, 11)
+    c = md5_step(c, d, (d ^ a ^ b), x7, 0xf6bb4b60u32, 16)
+    b = md5_step(b, c, (c ^ d ^ a), x10, 0xbebfbc70u32, 23)
+    a = md5_step(a, b, (b ^ c ^ d), x13, 0x289b7ec6u32, 4)
+    d = md5_step(d, a, (a ^ b ^ c), x0, 0xeaa127fau32, 11)
+    c = md5_step(c, d, (d ^ a ^ b), x3, 0xd4ef3085u32, 16)
+    b = md5_step(b, c, (c ^ d ^ a), x6, 0x04881d05u32, 23)
+    a = md5_step(a, b, (b ^ c ^ d), x9, 0xd9d4d039u32, 4)
+    d = md5_step(d, a, (a ^ b ^ c), x12, 0xe6db99e5u32, 11)
+    c = md5_step(c, d, (d ^ a ^ b), x15, 0x1fa27cf8u32, 16)
+    b = md5_step(b, c, (c ^ d ^ a), x2, 0xc4ac5665u32, 23)
+    a = md5_step(a, b, (c ^ (b | ~d)), x0, 0xf4292244u32, 6)
+    d = md5_step(d, a, (b ^ (a | ~c)), x7, 0x432aff97u32, 10)
+    c = md5_step(c, d, (a ^ (d | ~b)), x14, 0xab9423a7u32, 15)
+    b = md5_step(b, c, (d ^ (c | ~a)), x5, 0xfc93a039u32, 21)
+    a = md5_step(a, b, (c ^ (b | ~d)), x12, 0x655b59c3u32, 6)
+    d = md5_step(d, a, (b ^ (a | ~c)), x3, 0x8f0ccc92u32, 10)
+    c = md5_step(c, d, (a ^ (d | ~b)), x10, 0xffeff47du32, 15)
+    b = md5_step(b, c, (d ^ (c | ~a)), x1, 0x85845dd1u32, 21)
+    a = md5_step(a, b, (c ^ (b | ~d)), x8, 0x6fa87e4fu32, 6)
+    d = md5_step(d, a, (b ^ (a | ~c)), x15, 0xfe2ce6e0u32, 10)
+    c = md5_step(c, d, (a ^ (d | ~b)), x6, 0xa3014314u32, 15)
+    b = md5_step(b, c, (d ^ (c | ~a)), x13, 0x4e0811a1u32, 21)
+    a = md5_step(a, b, (c ^ (b | ~d)), x4, 0xf7537e82u32, 6)
+    d = md5_step(d, a, (b ^ (a | ~c)), x11, 0xbd3af235u32, 10)
+    c = md5_step(c, d, (a ^ (d | ~b)), x2, 0x2ad7d2bbu32, 15)
+    b = md5_step(b, c, (d ^ (c | ~a)), x9, 0xeb86d391u32, 21)
+    h[0] = h[0] + a
+    h[1] = h[1] + b
+    h[2] = h[2] + c
+    h[3] = h[3] + d
+}
+
+pub fn Md5.update(mut s: Md5, data: [u8]) {
+    s.len += data.len()
+    let at: u64 = 0
+    if s.tail.len() > 0 {
+        while s.tail.len() < 64 && at < data.len() { s.tail.push(data[at]); at += 1 }
+        if s.tail.len() < 64 { return }
+        md5_block(mut s.h, s.tail.view_of(), 0)
+        s.tail.clear()
+    }
+    while at + 64 <= data.len() { md5_block(mut s.h, data, at); at += 64 }
+    while at < data.len() { s.tail.push(data[at]); at += 1 }
+}
+
+pub fn Md5.digest(s: Md5) -> Vec<u8> {
+    let pad: Vec<u8> = []
+    for x in s.tail { pad.push(x) }
+    pad.push(0x80u8)
+    while pad.len() % 64 != 56 { pad.push(0u8) }
+    let bits = s.len * 8
+    for k in 0..8 { pad.push(((bits >> (8 * k)) & 255).to_u8()) }
+    let h = s.h.clone()
+    let at: u64 = 0
+    while at < pad.len() { md5_block(mut h, pad.view_of(), at); at += 64 }
+    let out: Vec<u8> = []
+    for k in 0..4 { for q in 0..4 { out.push(((h[k] >> (8 * q).to_u32()) & 255u32).to_u8()) } }
+    out
+}
+
+/// `fLaC` + a single STREAMINFO block.
+pub fn flac_header(f: flac.Format, min_block: u64, max_block: u64, min_frame: u64, max_frame: u64, total: u64, md5: Vec<u8>) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(42)
+    b.push_str("fLaC")
+    b.push_byte(0x80u8)
+    b.push_u24_be(34)
+    b.push_u16_be(min_block.to_u16())
+    b.push_u16_be(max_block.to_u16())
+    b.push_u24_be(min_frame.to_u32())
+    b.push_u24_be(max_frame.to_u32())
+    let rate = f.sample_rate.to_u64()
+    let ch = f.channels.to_u64() - 1
+    let bps = f.bits_per_sample.to_u64() - 1
+    // 20 bits rate, 3 bits channels-1, 5 bits bps-1, 36 bits total
+    let hi: u64 = (rate << 12) | (ch << 9) | (bps << 4) | ((total >> 32) & 15)
+    b.push_u32_be(hi.to_u32())
+    b.push_u32_be((total & 0xFFFFFFFF).to_u32())
+    for x in md5 { b.push_byte(x) }
+    b
+}

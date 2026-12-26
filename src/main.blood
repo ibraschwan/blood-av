@@ -1,0 +1,393 @@
+/// `bav`: a small ffmpeg-compatible command line for audio (WAV, FLAC, raw PCM) and Y4M video.
+namespace bav
+
+pub const USAGE: str = "usage: bav [-y|-n] [-v LEVEL] [-ss T] [-t T] -i INPUT [-ss T] [-t T] [-af FILTERS] [-vf FILTERS] [-ar RATE] [-ac CH] [-c:a CODEC] [-sample_fmt s16|s32] [-frames:v N] [-f FMT] OUTPUT\n"
+
+pub struct Cli {
+    pub overwrite: bool,
+    pub no_overwrite: bool,
+    pub quiet: bool,
+    pub input: str,
+    pub in_ss: i64,
+    pub in_t: i64,
+    pub out_ss: i64,
+    pub out_t: i64,
+    pub af: str,
+    pub vf: str,
+    pub ar: u64,
+    pub ac: u64,
+    pub codec: str,
+    pub sample_fmt: str,
+    pub format: str,
+    pub frames_v: i64,
+    pub output: str,
+}
+
+@derive(Copy, Show)
+pub struct Usage { pub code: u8 }
+
+pub fn parse_cli(args: Vec<str>) -> Cli fails { Usage, BadArg } {
+    let c = Cli { overwrite: false, no_overwrite: false, quiet: false, input: "", in_ss: -1, in_t: -1, out_ss: -1, out_t: -1, af: "", vf: "", ar: 0, ac: 0, codec: "", sample_fmt: "", format: "", frames_v: -1, output: "" }
+    let i: u64 = 0
+    let seen_input = false
+    while i < args.len() {
+        let a = args[i]
+        if a == "-h" || a == "--help" || a == "-help" { fail Usage { code: 0 } }
+        else if a == "-y" { c.overwrite = true }
+        else if a == "-n" { c.no_overwrite = true }
+        else if a == "-hide_banner" || a == "-nostdin" || a == "-nostats" || a == "-vn" || a == "-sn" || a == "-dn" {}
+        else if a.starts_with("-") && a.len() > 1 {
+            if i + 1 >= args.len() { fail BadArg { msg: "Option $a needs a value" } }
+            let v = args[i + 1]
+            if a == "-i" {
+                if seen_input { fail BadArg { msg: "only one input is supported" } }
+                c.input = v.clone()
+                seen_input = true
+            } else if a == "-v" || a == "-loglevel" {
+                c.quiet = v == "quiet" || v == "panic" || v == "fatal" || v == "error" || v == "warning" || v.starts_with("quiet") || v.starts_with("error") || v.starts_with("warning")
+            } else if a == "-ss" {
+                let us = parse_duration(v)?
+                if seen_input { c.out_ss = us } else { c.in_ss = us }
+            } else if a == "-t" {
+                let us = parse_duration(v)?
+                if seen_input { c.out_t = us } else { c.in_t = us }
+            } else if a == "-af" || a == "-filter:a" { c.af = v.clone() }
+            else if a == "-vf" || a == "-filter:v" { c.vf = v.clone() }
+            else if a == "-ar" { c.ar = parse_uint(v)? }
+            else if a == "-ac" { c.ac = parse_uint(v)? }
+            else if a == "-c:a" || a == "-acodec" || a == "-codec:a" || a == "-c" || a == "-codec" || a == "-c:v" || a == "-vcodec" { if a == "-c:v" || a == "-vcodec" { if v != "rawvideo" && v != "copy" { fail BadArg { msg: "unsupported video codec '$v' (only rawvideo)" } } } else { c.codec = v.clone() } }
+            else if a == "-sample_fmt" { c.sample_fmt = v.clone() }
+            else if a == "-f" { c.format = v.clone() }
+            else if a == "-frames:v" || a == "-vframes" { c.frames_v = parse_uint(v)?.to_i64() }
+            else if a == "-threads" {}
+            else { fail BadArg { msg: "Unrecognized option '${a[1..a.len()]}'." } }
+            i += 1
+        } else {
+            if !seen_input { fail BadArg { msg: "output file given before -i" } }
+            if !c.output.is_empty() { fail BadArg { msg: "only one output is supported" } }
+            c.output = a.clone()
+        }
+        i += 1
+    }
+    if !seen_input { fail Usage { code: 1 } }
+    c
+}
+
+fn two(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+/// `HH:MM:SS.cc` from microseconds, rounded to the nearest centisecond (as ffmpeg prints it).
+pub fn fmt_duration(us: u64) -> str {
+    let d = us + 5000
+    let secs = d / 1000000
+    let cs = (d % 1000000) / 10000
+    "${two(secs / 3600)}:${two((secs / 60) % 60)}:${two(secs % 60)}.${two(cs)}"
+}
+
+fn layout_name(ch: u64) -> str {
+    if ch == 1 { "mono" } else if ch == 2 { "stereo" } else { "$ch channels" }
+}
+
+fn wav_tag(codec: str) -> str {
+    if codec == "pcm_f32le" || codec == "pcm_f64le" { "([3][0][0][0] / 0x0003)" } else { "([1][0][0][0] / 0x0001)" }
+}
+
+/// The input summary ffmpeg prints for `-i` (no metadata block).
+pub fn describe(x: Input) -> str {
+    let dur_us = if x.rate > 0 { x.frames * 1000000 / x.rate } else { 0 }
+    let file_rate = if dur_us > 0 { x.file_size * 8 * 1000000 / dur_us / 1000 } else { 0 }
+    let name = if x.container == Container.Flac { "flac" } else { "wav" }
+    let s = "Input #0, $name, from '${x.path}':\n  Duration: ${fmt_duration(dur_us)}"
+    if x.container == Container.Flac {
+        s = "$s, start: 0.000000, bitrate: $file_rate kb/s\n  Stream #0:0: Audio: flac, ${x.rate} Hz, ${layout_name(x.channels)}, ${fmt_name(x.fmt)}"
+        if x.bits != 16 && x.bits != 32 { s = "$s (${x.bits} bit)" }
+        "$s\n"
+    } else {
+        let br = x.rate * x.channels * x.bits / 1000
+        let note = if x.bits == 24 { " (24 bit)" } else { "" }
+        "$s, bitrate: $file_rate kb/s\n  Stream #0:0: Audio: ${x.codec} ${wav_tag(x.codec)}, ${x.rate} Hz, ${layout_name(x.channels)}, ${fmt_name(x.fmt)}$note, $br kb/s\n"
+    }
+}
+
+fn guess_container(c: Cli) -> str fails { BadArg } {
+    let f = c.format
+    if !f.is_empty() {
+        if f == "wav" || f == "flac" || f == "null" || f == "yuv4mpegpipe" { return f.clone() }
+        match raw_codec(f) { .Some(_) => { return "raw" }, .None => {} }
+        fail BadArg { msg: "unsupported output format '$f'" }
+    }
+    let o = c.output
+    if o.ends_with(".wav") { "wav" } else if o.ends_with(".flac") { "flac" } else if o.ends_with(".y4m") { "yuv4mpegpipe" }
+    else { fail BadArg { msg: "Unable to choose an output format for '$o'; use a standard extension (.wav, .flac, .y4m) or -f" } }
+}
+
+/// Everything the audio pipeline needs to know, decided before the first packet.
+pub struct Plan {
+    pub start: u64,
+    pub end: u64,
+    /// first frame of the packet grid (ffmpeg seeks to the -ss point before cutting packets)
+    pub origin: u64,
+    pub filters: Vec<Filter>,
+    pub out_ch: u64,
+    pub out_rate: u64,
+    pub out_fmt: Fmt,
+    pub codec: Codec,
+    pub container: str,
+    /// frames after the final stage, and the output -ss/-t window over them
+    pub total: u64,
+    pub skip: u64,
+    pub keep: u64,
+}
+
+/// The sample format the filter chain ends in.
+pub fn chain_fmt(fs: Vec<Filter>, f: Fmt, hint: Fmt) -> Fmt {
+    let cur = f
+    for x in fs { cur = filter_fmt(x, cur, hint) }
+    cur
+}
+
+pub fn plan(c: Cli, x: Input) -> Plan fails { BadArg } {
+    let container = guess_container(c)?
+    let start = std.num.min(if c.in_ss > 0 { us_to_samples(c.in_ss, x.rate) } else { 0 }, x.frames)
+    let end = if c.in_t >= 0 { std.num.min(start + us_to_samples(c.in_t, x.rate), x.frames) } else { x.frames }
+    let filters = if c.af.is_empty() { [] } else { parse_filters(c.af)? }
+    let out_ch = if c.ac > 0 { c.ac } else { x.channels }
+    if out_ch != x.channels && !((x.channels == 2 && out_ch == 1) || (x.channels == 1 && out_ch == 2)) {
+        fail BadArg { msg: "-ac: only mono <-> stereo remixing is supported (${x.channels} -> $out_ch)" }
+    }
+    let out_rate = if c.ar > 0 { c.ar } else { x.rate }
+    // the FLAC encoder takes s16 or s32; s16 is the hint until the chain says otherwise
+    let cf = chain_fmt(filters, x.fmt, Fmt.S16)
+    let codec = if !c.codec.is_empty() && c.codec != "copy" { codec_of(c.codec)? }
+        else if c.codec == "copy" {
+            if x.container == Container.Flac { Codec.Flac } else { codec_of(x.codec)? }
+        } else if container == "flac" { Codec.Flac }
+        else if container == "raw" { match raw_codec(c.format) { .Some(k) => k, .None => Codec.PcmS16 } }
+        else { Codec.PcmS16 }
+    if container == "flac" && codec != Codec.Flac { fail BadArg { msg: "the flac container takes only the flac codec" } }
+    if container == "wav" && codec == Codec.Flac { fail BadArg { msg: "FLAC in WAV is not supported" } }
+    let out_fmt = if codec == Codec.Flac {
+        if c.sample_fmt == "s16" { Fmt.S16 } else if c.sample_fmt == "s32" { Fmt.S32 }
+        else if !c.sample_fmt.is_empty() { fail BadArg { msg: "flac takes -sample_fmt s16 or s32" } }
+        else if cf == Fmt.U8 || cf == Fmt.S16 { Fmt.S16 } else { Fmt.S32 }
+    } else { codec_fmt(codec) }
+    let n = end - start
+    let total = if out_rate != x.rate { (n * out_rate + x.rate - 1) / x.rate } else { n }
+    let skip = std.num.min(if c.out_ss > 0 { us_to_samples(c.out_ss, out_rate) } else { 0 }, total)
+    let keep = if c.out_t >= 0 { std.num.min(us_to_samples(c.out_t, out_rate), total - skip) } else { total - skip }
+    Plan { start, end, origin: start, filters, out_ch, out_rate, out_fmt, codec, container, total, skip, keep }
+}
+
+fn write_part(mut o: Output, part: Part) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, BadArg } {
+    if o.container == "null" { return }
+    if o.codec == Codec.Flac {
+        o.pending.push_bytes(part.out.view_of())
+        o.drain(false)?
+    } else {
+        o.emit(part.out)?
+    }
+}
+
+/// Runs `jobs` in rounds of a few per core and writes each result in order.
+fn run_jobs(jobs: Vec<Job>, mut o: Output, mut det: Detect, merge_pcm: bool, mut pcm: std.bytes.Bytes) needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, Bad, BadArg } {
+    let width = std.num.max(std.tasks.Tasks.width(), 1)
+    let round = width * 3
+    let at: u64 = 0
+    while at < jobs.len() {
+        let batch: Vec<Job> = []
+        let stop = std.num.min(at + round, jobs.len())
+        for k in at..stop { batch.push(jobs[k].clone()) }
+        let parts = std.tasks.par_map_dynamic(batch, 1, run_job)
+        for part in parts {
+            if !part.error.is_empty() { fail Bad { msg: part.error.clone() } }
+            if part.has_hist { for k in 0..65537 { det.hist[k] = det.hist[k] + part.hist[k] } }
+            if merge_pcm {
+                pcm.push_bytes(part.pcm.view_of())
+            } else {
+                write_part(mut o, part)?
+            }
+        }
+        at = stop
+    }
+}
+
+pub fn run_audio(c: Cli, x: Input) needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, Bad, BadArg } {
+    let p = plan(c, x)?
+    let o = Output.new(c.output, p.container, p.codec, p.out_fmt, p.out_ch, p.out_rate)?
+    o.header(p.keep)
+    let det = Detect.new()
+    let has_det = false
+    for f in p.filters { match f { Filter.VolumeDetect => { has_det = true }, _ => {} } }
+    let resample = p.out_rate != x.rate
+    let is_flac = x.container == Container.Flac
+    // WAV packets start at the seek point; FLAC packets are its frames
+    let grid0 = if is_flac { 0 } else { p.start }
+    let step = x.packet
+    let job = Job {
+        src: if is_flac { Src.FlacRegion } else { Src.WavFile }, path: x.path.clone(), wav: x.wav, fmt: x.fmt, ch: x.channels,
+        rate: x.rate, plan: p.clone(), a: 0, b: 0, r0: 0, r1: 0, r_end: 0, file_end: x.file_size, header: x.header.clone(),
+        bps: x.pcm_bytes, shift: x.shift, pcm: [], pcm_first: 0, grid0, step, resample: false, bank: [], bank64: [],
+        up: 1, down: 1, taps: 1, center: 0, decode_only: false,
+        direct: false, out_path: c.output.clone(), out_at: 0,
+    }
+    // PCM output to a regular file: every job knows where its bytes go and writes them itself
+    let direct = p.container != "null" && p.codec != Codec.Flac && !c.output.is_empty() && c.output != "-" && !c.output.starts_with("pipe:")
+    let hdr = o.buf.len()
+    let obpf = codec_bytes(p.codec) * p.out_ch
+    if direct { o.flush(true)? }
+    let jobs: Vec<Job> = []
+    let none = std.bytes.Bytes.with_capacity(0)
+    if !resample {
+        if is_flac {
+            // regions of about 1 MiB of compressed frames
+            let span: u64 = 1048576
+            let slack = std.num.max(x.max_frame, 65536) * 2 + 64
+            let r = x.first_frame
+            while r < x.file_size {
+                let j = job.clone()
+                j.r0 = r
+                j.r1 = std.num.min(r + span, x.file_size)
+                j.r_end = std.num.min(j.r1 + slack, x.file_size)
+                let nxt = j.r1
+                jobs.push(j)
+                r = nxt
+            }
+        } else {
+            // about 4 MiB of input per job, on the packet grid
+            let per = std.num.max(4194304 / x.wav.block_align / step, 1) * step
+            let a = p.start
+            while a < p.end {
+                let j = job.clone()
+                j.a = a
+                j.b = std.num.min(a - (a - grid0) % step + per, p.end)
+                j.direct = direct
+                j.out_at = hdr + (std.num.min(std.num.max(a - p.start, p.skip), p.skip + p.keep) - p.skip) * obpf
+                let nxt = j.b
+                jobs.push(j)
+                a = nxt
+            }
+        }
+        run_jobs(jobs, mut o, mut det, false, mut none)?
+    } else {
+        let wide = chain_fmt(p.filters, x.fmt, p.out_fmt) == Fmt.F64
+        let rs = Resampler.new(std.num.min(x.channels, p.out_ch), x.rate, p.out_rate, wide)?
+        let base = job.clone()
+        base.resample = true
+        base.up = rs.up
+        base.down = rs.down
+        base.taps = rs.taps
+        base.center = rs.center
+        if wide { base.bank64 = rs.bank.clone() } else { base.bank = rs.bank32.clone() }
+        let pcm = std.bytes.Bytes.with_capacity(0)
+        if is_flac {
+            // decode every frame first (in parallel), then resample from memory
+            let dj: Vec<Job> = []
+            let span: u64 = 1048576
+            let slack = std.num.max(x.max_frame, 65536) * 2 + 64
+            let r = x.first_frame
+            while r < x.file_size {
+                let j = job.clone()
+                j.decode_only = true
+                j.r0 = r
+                j.r1 = std.num.min(r + span, x.file_size)
+                j.r_end = std.num.min(j.r1 + slack, x.file_size)
+                let nxt = j.r1
+                dj.push(j)
+                r = nxt
+            }
+            pcm = std.bytes.Bytes.with_capacity(x.frames * x.channels * x.pcm_bytes)
+            run_jobs(dj, mut o, mut det, true, mut pcm)?
+            if pcm.len() != x.frames * x.channels * x.pcm_bytes { fail Bad { msg: "FLAC decoded to a different length than STREAMINFO says" } }
+            base.src = Src.Pcm
+        }
+        // about 256 Ki output frames per job, on the 4096-frame output grid
+        let per: u64 = 262144
+        let bpf = if is_flac { x.channels * x.pcm_bytes } else { x.wav.block_align }
+        // jobs are built one round at a time, so only that round's input windows are copied
+        let round = std.num.max(std.tasks.Tasks.width(), 1) * 3
+        let m: u64 = 0
+        while m < p.total {
+            let jobs_r: Vec<Job> = []
+            while m < p.total && jobs_r.len() < round {
+                let j = base.clone()
+                j.a = m
+                j.b = std.num.min(m + per, p.total)
+                j.direct = direct
+                j.out_at = hdr + (std.num.min(std.num.max(m, p.skip), p.skip + p.keep) - p.skip) * obpf
+                if is_flac {
+                    // the input window this job reads, padded to whole packets
+                    let lo_i = ((j.a * j.down) / j.up).to_i64() - j.center.to_i64()
+                    let lo = p.start + (if lo_i < 0 { 0 } else { lo_i.to_u64() })
+                    let pa = std.num.max(lo - (lo - grid0) % step, p.start)
+                    let hi_i = (((j.b - 1) * j.down) / j.up).to_i64() - j.center.to_i64() + j.taps.to_i64()
+                    let hi = std.num.min(p.start + (if hi_i < 0 { 0 } else { hi_i.to_u64() }) + step, p.end)
+                    let pv = pcm.view_of()
+                    j.pcm = std.slice.to_vec(pv[pa * bpf..hi * bpf])
+                    j.pcm_first = pa
+                }
+                let nxt = j.b
+                jobs_r.push(j)
+                m = nxt
+            }
+            run_jobs(jobs_r, mut o, mut det, false, mut none)?
+        }
+    }
+    o.finish()?
+    if has_det && !c.quiet {
+        for line in det.report() { std.sys.Stdio.eprintln("[Parsed_volumedetect] $line") }
+    }
+}
+
+pub fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, Bad, BadArg } {
+    let is_y4m = c.input.ends_with(".y4m") || c.format == "yuv4mpegpipe" || c.output.ends_with(".y4m")
+    if is_y4m && !c.output.is_empty() {
+        check_overwrite(c)?
+        run_video(c)?
+        return 0
+    }
+    let x = open_input(c.input)?
+    if c.output.is_empty() {
+        std.sys.Stdio.eprintln(describe(x).trim())
+        std.sys.Stdio.eprintln("At least one output file must be specified")
+        return 1
+    }
+    if !c.vf.is_empty() { fail BadArg { msg: "-vf needs a Y4M input" } }
+    check_overwrite(c)?
+    run_audio(c, x)?
+    0
+}
+
+fn check_overwrite(c: Cli) needs { std.sys.Fs } fails { std.sys.IoError, BadArg } {
+    if c.output == "-" || c.output.starts_with("pipe:") || c.format == "null" { return }
+    if !c.overwrite && std.sys.Fs.exists(c.output)? {
+        fail BadArg { msg: "File '${c.output}' already exists. Exiting." }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env, std.os.Libc } {
+    let c = parse_cli(std.os.args()) catch {
+        Usage { code } => {
+            if code == 0 { std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => { return 1 } } } else { std.sys.Stdio.eprintln(USAGE.trim()) }
+            return code
+        },
+        BadArg { msg } => {
+            std.sys.Stdio.eprintln(msg)
+            return 1
+        },
+    }
+    try {
+        provide { std.tasks.PoolTasks } { run(c)? }
+    } catch {
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("bav: $path: $kind")
+            1
+        },
+        Bad { msg } => {
+            std.sys.Stdio.eprintln("bav: ${c.input}: $msg")
+            1
+        },
+        BadArg { msg } => {
+            std.sys.Stdio.eprintln("bav: $msg")
+            1
+        },
+    }
+}

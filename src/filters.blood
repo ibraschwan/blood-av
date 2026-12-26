@@ -1,0 +1,315 @@
+/// Audio filters: `volume`, `afade` and `volumedetect`, with ffmpeg's sample formats.
+namespace bav
+
+@derive(Copy, Eq, Show)
+pub enum Precision { Fixed, Float, Double }
+
+@derive(Copy, Eq, Show)
+pub enum Curve { Tri, Qsin, Iqsin, Esin, Hsin, Ihsin, Log, Ipar, Qua, Cub, Squ, Cbr, Par, Exp, Nofade }
+
+pub struct Fade {
+    /// false: fade in, true: fade out
+    pub out: bool,
+    pub start_sample: u64,
+    pub nb_samples: u64,
+    /// `st`/`d` in microseconds; negative when unset
+    pub start_us: i64,
+    pub dur_us: i64,
+    pub curve: Curve,
+    pub silence: f64,
+    pub unity: f64,
+}
+
+pub enum Filter {
+    Volume(f64, Precision),
+    Afade(Fade),
+    VolumeDetect,
+}
+
+/// Byte offset of the first `=` in `s`, or -1.
+pub fn find_eq(s: str) -> i64 {
+    let b: [u8] = s
+    for k in 0..b.len() { if b[k] == '=' { return k.to_i64() } }
+    -1
+}
+
+fn curve_of(s: str) -> Curve fails { BadArg } {
+    if s == "tri" { Curve.Tri } else if s == "qsin" { Curve.Qsin } else if s == "iqsin" { Curve.Iqsin }
+    else if s == "esin" { Curve.Esin } else if s == "hsin" { Curve.Hsin } else if s == "ihsin" { Curve.Ihsin }
+    else if s == "log" { Curve.Log } else if s == "ipar" { Curve.Ipar } else if s == "qua" { Curve.Qua }
+    else if s == "cub" { Curve.Cub } else if s == "squ" { Curve.Squ } else if s == "cbr" { Curve.Cbr }
+    else if s == "par" { Curve.Par } else if s == "exp" { Curve.Exp } else if s == "nofade" { Curve.Nofade }
+    else { fail BadArg { msg: "unknown fade curve '$s'" } }
+}
+
+/// Splits `k=v:k=v` (a value without `k=` takes the next positional name from `names`).
+fn split_opts(s: str, names: [str]) -> Vec<(str, str)> fails { BadArg } {
+    let out: Vec<(str, str)> = []
+    if s.is_empty() { return out }
+    let pos: u64 = 0
+    for part in s.split(":") {
+        let eq = find_eq(part)
+        if eq >= 0 {
+            let at = eq.to_u64()
+            out.push((part[0..at].clone(), part[at + 1..part.len()].clone()))
+        } else {
+            if pos >= names.len() { fail BadArg { msg: "too many options in '$s'" } }
+            out.push((names[pos].clone(), part.clone()))
+            pos += 1
+        }
+    }
+    out
+}
+
+/// Parses an `-af` filter chain: filters separated by `,`.
+pub fn parse_filters(s: str) -> Vec<Filter> fails { BadArg } {
+    let out: Vec<Filter> = []
+    for item in s.split(",") {
+        let name = item.clone()
+        let args = ""
+        let eq = find_eq(item)
+        if eq >= 0 {
+            name = item[0..eq.to_u64()].clone()
+            args = item[eq.to_u64() + 1..item.len()].clone()
+        }
+        if name == "volume" {
+            let vol = 1.0
+            let prec = Precision.Float
+            for (k, v) in split_opts(args, ["volume", "precision"])? {
+                if k == "volume" { vol = parse_gain(v)? }
+                else if k == "precision" {
+                    prec = if v == "fixed" { Precision.Fixed } else if v == "float" { Precision.Float } else if v == "double" { Precision.Double } else { fail BadArg { msg: "unknown precision '$v'" } }
+                } else { fail BadArg { msg: "volume: unknown option '$k'" } }
+            }
+            out.push(Filter.Volume(vol, prec))
+        } else if name == "afade" {
+            let f = Fade { out: false, start_sample: 0, nb_samples: 44100, start_us: -1, dur_us: -1, curve: Curve.Tri, silence: 0.0, unity: 1.0 }
+            for (k, v) in split_opts(args, ["type", "start_sample", "nb_samples"])? {
+                if k == "t" || k == "type" {
+                    if v == "in" { f.out = false } else if v == "out" { f.out = true } else { fail BadArg { msg: "afade: type must be in or out" } }
+                } else if k == "ss" || k == "start_sample" { f.start_sample = parse_uint(v)? }
+                else if k == "ns" || k == "nb_samples" {
+                    f.nb_samples = parse_uint(v)?
+                    if f.nb_samples == 0 { fail BadArg { msg: "afade: nb_samples must be at least 1" } }
+                }
+                else if k == "st" || k == "start_time" { f.start_us = parse_duration(v)? }
+                else if k == "d" || k == "duration" { f.dur_us = parse_duration(v)? }
+                else if k == "c" || k == "curve" { f.curve = curve_of(v)? }
+                else if k == "silence" { f.silence = parse_number(v)? }
+                else if k == "unity" { f.unity = parse_number(v)? }
+                else { fail BadArg { msg: "afade: unknown option '$k'" } }
+            }
+            out.push(Filter.Afade(f))
+        } else if name == "volumedetect" {
+            if !args.is_empty() { fail BadArg { msg: "volumedetect takes no options" } }
+            out.push(Filter.VolumeDetect)
+        } else if name == "anull" {
+        } else {
+            fail BadArg { msg: "unsupported audio filter '$name' (supported: volume, afade, volumedetect, anull)" }
+        }
+    }
+    out
+}
+
+/// The format a filter runs in when its input is `f` and the output wants `hint` (ffmpeg's
+/// negotiation for a linear chain: keep the input format if the filter takes it, else the
+/// output's if the filter takes that, else the filter's widest format).
+pub fn filter_fmt(x: Filter, f: Fmt, hint: Fmt) -> Fmt {
+    match x {
+        Filter.Volume(_, p) => match p {
+            Precision.Float => Fmt.F32,
+            Precision.Double => Fmt.F64,
+            Precision.Fixed => if !is_float(f) { f } else if !is_float(hint) { hint } else { Fmt.S32 },
+        },
+        Filter.Afade(_) => if f != Fmt.U8 { f } else if hint != Fmt.U8 { hint } else { Fmt.S16 },
+        Filter.VolumeDetect => Fmt.S16,
+    }
+}
+
+fn cube(a: f64) -> f64 { a * a * a }
+
+/// The gain at `index` of `range` (afade's curves), mixed between `silence` and `unity`.
+pub fn fade_gain(c: Curve, index: i64, range: u64, silence: f64, unity: f64) -> f64 {
+    let g0 = index.to_f64() / range.to_f64()
+    let g = if g0 < 0.0 { 0.0 } else if g0 > 1.0 { 1.0 } else { g0 }
+    let pi = 3.141592653589793
+    let gain = match c {
+        Curve.Tri => g,
+        Curve.Qsin => std.f64.sin(g * pi / 2.0),
+        Curve.Iqsin => 0.6366197723675814 * std.f64.asin(g),
+        Curve.Esin => {
+            let a = 2.0 * g - 1.0
+            1.0 - std.f64.cos(pi / 4.0 * fma(a * a, a, 1.0))
+        },
+        Curve.Hsin => (1.0 - std.f64.cos(g * pi)) / 2.0,
+        Curve.Ihsin => 0.3183098861837907 * std.f64.acos(1.0 - 2.0 * g),
+        Curve.Exp => std.f64.exp(-11.512925464970227 * (1.0 - g)),
+        Curve.Log => {
+            let v = 1.0 + 0.2 * std.f64.log10(g)
+            if v.is_nan() || v < 0.0 { 0.0 } else if v > 1.0 { 1.0 } else { v }
+        },
+        Curve.Par => 1.0 - std.f64.sqrt(1.0 - g),
+        Curve.Ipar => fma(0.0 - (1.0 - g), 1.0 - g, 1.0),
+        Curve.Qua => g * g,
+        Curve.Cub => cube(g),
+        Curve.Squ => std.f64.sqrt(g),
+        Curve.Cbr => std.f64.cbrt(g),
+        Curve.Nofade => 1.0,
+    }
+    silence + (unity - silence) * gain
+}
+
+/// `v × gain` stored back in the sample's type: C's conversion truncates toward zero, and a value
+/// out of range saturates (as arm64 does).
+fn scale_int(v: i32, gain: f64, f: Fmt) -> i32 {
+    let y = std.f64.trunc(v.to_f64() * gain)
+    let lo = if f == Fmt.S16 { -32768.0 } else { -2147483648.0 }
+    let hi = if f == Fmt.S16 { 32767.0 } else { 2147483647.0 }
+    if y.is_nan() { 0 } else if y < lo { lo.to_i32() } else if y > hi { hi.to_i32() } else { y.to_i32() }
+}
+
+fn scale_all(mut b: Buf, gain: f64) {
+    let n = b.ch * b.frames
+    match b.fmt {
+        Fmt.F32 => { for k in 0..n { b.f[k] = (b.f[k].to_f64() * gain).to_f32() } },
+        Fmt.F64 => { for k in 0..n { b.d[k] = b.d[k] * gain } },
+        _ => { let f = b.fmt; for k in 0..n { b.i[k] = scale_int(b.i[k], gain, f) } },
+    }
+}
+
+fn silence_all(mut b: Buf) {
+    let n = b.ch * b.frames
+    match b.fmt {
+        Fmt.F32 => { for k in 0..n { b.f[k] = 0.0f32 } },
+        Fmt.F64 => { for k in 0..n { b.d[k] = 0.0 } },
+        _ => { for k in 0..n { b.i[k] = 0 } },
+    }
+}
+
+/// Applies a fade to the packet whose first frame is sample `cur` of the stream.
+pub fn apply_fade(f: Fade, mut b: Buf, cur: u64, rate: u64) {
+    let ns = if f.dur_us >= 0 { us_to_samples(f.dur_us, rate) } else { f.nb_samples }
+    let ss = if f.start_us >= 0 { us_to_samples(f.start_us, rate) } else { f.start_sample }
+    let n = b.frames
+    let curi = cur.to_i64()
+    let ni = n.to_i64()
+    let ssi = ss.to_i64()
+    let nsi = ns.to_i64()
+    if f.unity == 1.0 && ((!f.out && ssi + nsi < curi) || (f.out && curi + ni < ssi)) { return }
+    if (!f.out && curi + ni < ssi) || (f.out && ssi + nsi < curi) {
+        if f.silence == 0.0 { silence_all(mut b) } else { scale_all(mut b, f.silence) }
+        return
+    }
+    if (f.out && curi + ni < ssi) || (!f.out && ssi + nsi < curi) {
+        scale_all(mut b, f.unity)
+        return
+    }
+    let start = if !f.out { curi - ssi } else { ssi + nsi - curi }
+    let dir: i64 = if f.out { -1 } else { 1 }
+    let ch = b.ch
+    let range = if ns == 0 { 1 } else { ns }
+    for i in 0..n {
+        let gain = fade_gain(f.curve, start + i.to_i64() * dir, range, f.silence, f.unity)
+        for c in 0..ch {
+            let k = i * ch + c
+            match b.fmt {
+                Fmt.F32 => { b.f[k] = (b.f[k].to_f64() * gain).to_f32() },
+                Fmt.F64 => { b.d[k] = b.d[k] * gain },
+                _ => { b.i[k] = scale_int(b.i[k], gain, b.fmt) },
+            }
+        }
+    }
+}
+
+/// Applies `volume` in the buffer's (already negotiated) format.
+pub fn apply_volume(vol: f64, p: Precision, mut b: Buf) {
+    let n = b.ch * b.frames
+    if p == Precision.Fixed {
+        let vi = (vol * 256.0 + 0.5).to_i64()
+        if vi == 256 { return }
+        for k in 0..n {
+            let v = b.i[k].to_i64()
+            b.i[k] = match b.fmt {
+                Fmt.U8 => clamp_i64((((v - 128) * vi + 128) >> 8) + 128, 0, 255).to_i32(),
+                Fmt.S16 => clamp_i64((v * vi + 128) >> 8, -32768, 32767).to_i32(),
+                _ => clamp_i64((v * vi + 128) >> 8, -2147483648, 2147483647).to_i32(),
+            }
+        }
+        return
+    }
+    if vol == 1.0 { return }
+    if b.fmt == Fmt.F32 {
+        let v = vol.to_f32()
+        for k in 0..n { b.f[k] = b.f[k] * v }
+    } else {
+        for k in 0..n { b.d[k] = b.d[k] * vol }
+    }
+}
+
+/// volumedetect's histogram of s16 values.
+pub struct Detect { pub hist: Vec<u64> }
+
+pub fn Detect.new() -> Detect { Detect { hist: Vec.filled(65537, 0u64) } }
+
+pub fn Detect.add(mut d: Detect, b: Buf) {
+    let n = b.ch * b.frames
+    for k in 0..n {
+        let at = (b.i[k] + 32768).to_u64()
+        d.hist[at] = d.hist[at] + 1
+    }
+}
+
+fn logdb(v: u64) -> f64 {
+    if v == 0 { return 91.0 }
+    0.0 - std.f64.log10(v.to_f64() / 1073741824.0) * 10.0
+}
+
+/// One decimal, as `%.1f` prints it (round half to even on the binary value).
+pub fn fmt1(x: f64) -> str {
+    let neg = x < 0.0
+    let a = if neg { 0.0 - x } else { x }
+    let t = std.f64.round_ties_even(a * 10.0).to_u64()
+    let s = "${t / 10}.${t % 10}"
+    if neg && t != 0 { "-$s" } else { s }
+}
+
+/// The lines volumedetect logs when the stream ends.
+pub fn Detect.report(d: Detect) -> Vec<str> {
+    let out: Vec<str> = []
+    let nb: u64 = 0
+    for i in 0..65536 { nb += d.hist[i] }
+    out.push("n_samples: $nb")
+    if nb == 0 { return out }
+    let shift: u64 = 0
+    let big = nb >> 33
+    while big > 1 { big = big >> 1; shift += 1 }
+    let nbs: u64 = 0
+    let power: u64 = 0
+    for i in 0..65536 {
+        let h = d.hist[i] >> shift
+        nbs += h
+        let v = if i >= 32768 { i - 32768 } else { 32768 - i }
+        power += v * v * h
+    }
+    if nbs == 0 { return out }
+    power = (power + nbs / 2) / nbs
+    out.push("mean_volume: ${fmt1(0.0 - logdb(power))} dB")
+    let mx: u64 = 32768
+    while mx > 0 && d.hist[32768 + mx] == 0 && d.hist[32768 - mx] == 0 { mx -= 1 }
+    out.push("max_volume: ${fmt1(0.0 - logdb(mx * mx))} dB")
+    let histdb: Vec<u64> = Vec.filled(92, 0u64)
+    for i in 0..65536 {
+        let v = if i >= 32768 { i - 32768 } else { 32768 - i }
+        let at = std.f64.trunc(logdb(v * v)).to_u64()
+        histdb[at] = histdb[at] + d.hist[i]
+    }
+    let i: u64 = 0
+    while i <= 91 && histdb[i] == 0 { i += 1 }
+    let sum: u64 = 0
+    while i <= 91 && sum < nb / 1000 {
+        out.push("histogram_${i}db: ${histdb[i]}")
+        sum += histdb[i]
+        i += 1
+    }
+    out
+}

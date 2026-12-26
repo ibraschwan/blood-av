@@ -1,0 +1,175 @@
+/// Sample formats, the packet buffer, and conversions between formats with ffmpeg 9's
+/// rounding (measured on arm64, see README).
+namespace bav
+
+/// ffmpeg's packed sample formats. 24-bit PCM is carried as `S32` (shifted left by 8), as
+/// ffmpeg does.
+@derive(Copy, Eq, Show)
+pub enum Fmt { U8, S16, S32, F32, F64 }
+
+pub fn fmt_name(f: Fmt) -> str {
+    match f { Fmt.U8 => "u8", Fmt.S16 => "s16", Fmt.S32 => "s32", Fmt.F32 => "flt", Fmt.F64 => "dbl" }
+}
+
+pub fn fmt_bytes(f: Fmt) -> u64 {
+    match f { Fmt.U8 => 1, Fmt.S16 => 2, Fmt.S32 => 4, Fmt.F32 => 4, Fmt.F64 => 8 }
+}
+
+pub fn is_float(f: Fmt) -> bool { f == Fmt.F32 || f == Fmt.F64 }
+
+/// One packet of interleaved samples. Integer formats live in `i` (u8 as 0..255), f32 in `f`,
+/// f64 in `d`; the other two vectors are empty.
+pub struct Buf {
+    pub fmt: Fmt,
+    pub ch: u64,
+    pub frames: u64,
+    pub i: Vec<i32>,
+    pub f: Vec<f32>,
+    pub d: Vec<f64>,
+}
+
+pub fn Buf.new(fmt: Fmt, ch: u64, frames: u64) -> Buf {
+    let n = ch * frames
+    let iv: Vec<i32> = if is_float(fmt) { [] } else { Vec.filled(n, 0i32) }
+    let fv: Vec<f32> = if fmt == Fmt.F32 { Vec.filled(n, 0.0f32) } else { [] }
+    let dv: Vec<f64> = if fmt == Fmt.F64 { Vec.filled(n, 0.0) } else { [] }
+    Buf { fmt, ch, frames, i: iv, f: fv, d: dv }
+}
+
+/// Frames `a..b` of `x` as a new buffer.
+pub fn Buf.slice(x: Buf, a: u64, b: u64) -> Buf {
+    let o = Buf.new(x.fmt, x.ch, b - a)
+    let s = a * x.ch
+    let n = (b - a) * x.ch
+    match x.fmt {
+        Fmt.F32 => { for k in 0..n { o.f[k] = x.f[s + k] } },
+        Fmt.F64 => { for k in 0..n { o.d[k] = x.d[s + k] } },
+        _ => { for k in 0..n { o.i[k] = x.i[s + k] } },
+    }
+    o
+}
+
+/// Round half to even, as `lrint` does in the default rounding mode, then clamp to `lo..hi`.
+/// NaN becomes 0 (what arm64's conversion instructions return).
+pub fn rint_clamp(x: f64, lo: f64, hi: f64) -> i64 {
+    if x.is_nan() { return 0 }
+    let r = std.f64.round_ties_even(x)
+    if r <= lo { lo.to_i64() } else if r >= hi { hi.to_i64() } else { r.to_i64() }
+}
+
+/// `a × b + c` with one rounding, built from error-free transformations (Dekker's product and
+/// Knuth's sum); ffmpeg's compiler fuses these where the C source writes `a * b + c`.
+pub fn fma(a: f64, b: f64, c: f64) -> f64 {
+    let p = a * b
+    let sa = 134217729.0 * a
+    let ah = sa - (sa - a)
+    let al = a - ah
+    let sb = 134217729.0 * b
+    let bh = sb - (sb - b)
+    let bl = b - bh
+    let e = ((ah * bh - p) + ah * bl + al * bh) + al * bl
+    let s = p + c
+    let z = s - p
+    let t = (p - (s - z)) + (c - z)
+    s + (t + e)
+}
+
+fn clamp_i64(x: i64, lo: i64, hi: i64) -> i64 { if x < lo { lo } else if x > hi { hi } else { x } }
+
+/// ffmpeg's arm64 NEON f32 -> s16: truncate `x * 2^31` to a saturated int32, then a rounding
+/// right shift by 16 (ties toward +infinity) and a saturating narrow.
+pub fn f32_to_s16_neon(x: f32) -> i32 {
+    let y = x.to_f64() * 2147483648.0
+    let t: i64 = if y.is_nan() { 0 } else if y >= 2147483647.0 { 2147483647 } else if y <= -2147483648.0 { -2147483648 } else { std.f64.trunc(y).to_i64() }
+    clamp_i64((t + 32768) >> 16, -32768, 32767).to_i32()
+}
+
+/// The C path: `av_clip_int16(lrintf(x * 32768))`.
+pub fn f32_to_s16_c(x: f32) -> i32 { rint_clamp(x.to_f64() * 32768.0, -32768.0, 32767.0).to_i32() }
+
+/// After a channel remix or resampling ffmpeg converts from planar float. To packed s16 with two
+/// or more channels its NEON code truncates instead of rounding: `sat16(trunc(x * 2^31) >> 16)`
+/// for the first `frames & ~15` frames, `lrintf` for the rest.
+pub fn convert_planar(move x: Buf, to: Fmt) -> Buf {
+    if !(x.fmt == Fmt.F32 && to == Fmt.S16 && x.ch >= 2) { return convert(move x, to) }
+    let o = Buf.new(to, x.ch, x.frames)
+    let n = x.ch * x.frames
+    let bulk = (x.frames & 0xFFFFFFFFFFFFFFF0) * x.ch
+    for k in 0..bulk {
+        let y = x.f[k].to_f64() * 2147483648.0
+        let t: i64 = if y.is_nan() { 0 } else if y >= 2147483647.0 { 2147483647 } else if y <= -2147483648.0 { -2147483648 } else { std.f64.trunc(y).to_i64() }
+        o.i[k] = clamp_i64(t >> 16, -32768, 32767).to_i32()
+    }
+    for k in bulk..n { o.i[k] = f32_to_s16_c(x.f[k]) }
+    o
+}
+
+/// Converts `x` to `to`. For f32 -> s16 the first `frames & ~15` frames take the NEON rule and
+/// the rest the C rule, as ffmpeg's converter does per packet.
+pub fn convert(move x: Buf, to: Fmt) -> Buf {
+    if x.fmt == to { return x }
+    let o = Buf.new(to, x.ch, x.frames)
+    let n = x.ch * x.frames
+    match x.fmt {
+        Fmt.U8 => {
+            for k in 0..n {
+                let v = x.i[k] - 128
+                match to {
+                    Fmt.S16 => { o.i[k] = v << 8 },
+                    Fmt.S32 => { o.i[k] = (v.to_i64() << 24).to_i32() },
+                    Fmt.F32 => { o.f[k] = v.to_f32() * 0.0078125f32 },
+                    Fmt.F64 => { o.d[k] = v.to_f64() * 0.0078125 },
+                    Fmt.U8 => {},
+                }
+            }
+        },
+        Fmt.S16 => {
+            for k in 0..n {
+                let v = x.i[k]
+                match to {
+                    Fmt.U8 => { o.i[k] = (v >> 8) + 128 },
+                    Fmt.S32 => { o.i[k] = (v.to_i64() << 16).to_i32() },
+                    Fmt.F32 => { o.f[k] = v.to_f32() * 0.000030517578125f32 },
+                    Fmt.F64 => { o.d[k] = v.to_f64() * 0.000030517578125 },
+                    Fmt.S16 => {},
+                }
+            }
+        },
+        Fmt.S32 => {
+            for k in 0..n {
+                let v = x.i[k]
+                match to {
+                    Fmt.U8 => { o.i[k] = (v >> 24) + 128 },
+                    Fmt.S16 => { o.i[k] = v >> 16 },
+                    // int32 -> float rounds first, then the exact power-of-two scale
+                    Fmt.F32 => { o.f[k] = v.to_f32() * 0.0000000004656612873077392578125f32 },
+                    Fmt.F64 => { o.d[k] = v.to_f64() * 0.0000000004656612873077392578125 },
+                    Fmt.S32 => {},
+                }
+            }
+        },
+        Fmt.F32 => {
+            match to {
+                Fmt.S16 => {
+                    let bulk = (x.frames & 0xFFFFFFFFFFFFFFF0) * x.ch
+                    for k in 0..bulk { o.i[k] = f32_to_s16_neon(x.f[k]) }
+                    for k in bulk..n { o.i[k] = f32_to_s16_c(x.f[k]) }
+                },
+                Fmt.U8 => { for k in 0..n { o.i[k] = (clamp_i64(rint_clamp(x.f[k].to_f64() * 128.0, -2147483648.0, 2147483647.0) + 128, 0, 255)).to_i32() } },
+                Fmt.S32 => { for k in 0..n { o.i[k] = rint_clamp(x.f[k].to_f64() * 2147483648.0, -2147483648.0, 2147483647.0).to_i32() } },
+                Fmt.F64 => { for k in 0..n { o.d[k] = x.f[k].to_f64() } },
+                Fmt.F32 => {},
+            }
+        },
+        Fmt.F64 => {
+            match to {
+                Fmt.S16 => { for k in 0..n { o.i[k] = rint_clamp(x.d[k] * 32768.0, -32768.0, 32767.0).to_i32() } },
+                Fmt.U8 => { for k in 0..n { o.i[k] = (clamp_i64(rint_clamp(x.d[k] * 128.0, -2147483648.0, 2147483647.0) + 128, 0, 255)).to_i32() } },
+                Fmt.S32 => { for k in 0..n { o.i[k] = rint_clamp(x.d[k] * 2147483648.0, -2147483648.0, 2147483647.0).to_i32() } },
+                Fmt.F32 => { for k in 0..n { o.f[k] = x.d[k].to_f32() } },
+                Fmt.F64 => {},
+            }
+        },
+    }
+    o
+}

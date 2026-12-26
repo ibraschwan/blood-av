@@ -1,0 +1,156 @@
+/// The final conversion stage, like ffmpeg's auto-inserted resampler: channel remix
+/// (mono <-> stereo), sample-rate conversion and the sample format.
+namespace bav
+
+/// Square root of one half (the -3 dB mix level).
+pub const SQRT1_2: f64 = 0.7071067811865476
+
+/// Mixes `b` from 2 channels to 1 or from 1 to 2 in the internal format ffmpeg picks:
+/// 16-bit integer when input and output are at most 2 bytes, else float (f32 up to 4 bytes,
+/// f64 above). The downmix level is 0.5 when the output is an integer format (normalised) and
+/// 1/sqrt(2) otherwise.
+pub fn remix(move b: Buf, to_ch: u64, out_fmt: Fmt) -> Buf {
+    if b.ch == to_ch { return b }
+    let int16 = fmt_bytes(b.fmt) <= 2 && fmt_bytes(out_fmt) <= 2
+    let work = if int16 { Fmt.S16 } else if fmt_bytes(b.fmt) <= 4 { Fmt.F32 } else { Fmt.F64 }
+    let x = convert(move b, work)
+    let n = x.frames
+    let o = Buf.new(work, to_ch, n)
+    let down = x.ch == 2 && to_ch == 1
+    let c = if down && (int16 || !is_float(out_fmt)) { 0.5 } else { SQRT1_2 }
+    match work {
+        Fmt.S16 => {
+            let q = std.f64.round_ties_even(c * 32768.0).to_i64()
+            if down {
+                for i in 0..n {
+                    let v = (x.i[2 * i].to_i64() * q + x.i[2 * i + 1].to_i64() * q + 16384) >> 15
+                    o.i[i] = clamp_i64(v, -32768, 32767).to_i32()
+                }
+            } else {
+                for i in 0..n {
+                    let v = clamp_i64((x.i[i].to_i64() * q + 16384) >> 15, -32768, 32767).to_i32()
+                    o.i[2 * i] = v
+                    o.i[2 * i + 1] = v
+                }
+            }
+        },
+        Fmt.F32 => {
+            let cf = c.to_f32()
+            let cd = cf.to_f64()
+            if down {
+                // one fused multiply-add: L*c + round(R*c), rounded once (L*c is exact in f64)
+                for i in 0..n {
+                    let r = (x.f[2 * i + 1] * cf).to_f64()
+                    o.f[i] = (x.f[2 * i].to_f64() * cd + r).to_f32()
+                }
+            } else {
+                for i in 0..n {
+                    let v = x.f[i] * cf
+                    o.f[2 * i] = v
+                    o.f[2 * i + 1] = v
+                }
+            }
+        },
+        _ => {
+            if down {
+                for i in 0..n { o.d[i] = fma(x.d[2 * i], c, x.d[2 * i + 1] * c) }
+            } else {
+                for i in 0..n {
+                    o.d[2 * i] = x.d[i] * c
+                    o.d[2 * i + 1] = x.d[i] * c
+                }
+            }
+        },
+    }
+    o
+}
+
+fn gcd(a: u64, b: u64) -> u64 { if b == 0 { a } else { gcd(b, a % b) } }
+
+/// Modified Bessel function of the first kind, order 0 (power series).
+pub fn bessel_i0(x: f64) -> f64 {
+    let q = x * x / 4.0
+    let term: f64 = 1.0
+    let sum: f64 = 1.0
+    let k: f64 = 1.0
+    while k < 200.0 {
+        term = term * q / (k * k)
+        sum = sum + term
+        if term < sum * 1e-17 { break }
+        k = k + 1.0
+    }
+    sum
+}
+
+/// Polyphase windowed-sinc resampler: Kaiser window (beta 9), 32 taps at the narrower of the
+/// two rates, cutoff at 0.97 of the lower Nyquist frequency when downsampling (ffmpeg's
+/// documented defaults). Output frame `m` sits at input time `m × in / out`; samples outside the
+/// input are 0. Input is kept per channel; f32 input is filtered in f32, f64 input in f64.
+pub struct Resampler {
+    pub ch: u64,
+    pub up: u64,
+    pub down: u64,
+    pub taps: u64,
+    pub center: u64,
+    /// `up` phases × `taps` weights
+    pub bank: Vec<f64>,
+    pub bank32: Vec<f32>,
+    /// pending input per channel: `planes[c][0]` is input frame `base`
+    pub planes: Vec<Vec<f32>>,
+    pub planes64: Vec<Vec<f64>>,
+    pub wide: bool,
+    pub base: i64,
+    /// input frames received
+    pub got: u64,
+    /// next output frame
+    pub next: u64,
+}
+
+pub fn Resampler.new(ch: u64, in_rate: u64, out_rate: u64, wide: bool) -> Resampler fails { BadArg } {
+    let g = gcd(in_rate, out_rate)
+    let up = out_rate / g
+    let down = in_rate / g
+    if up > 16384 { fail BadArg { msg: "unsupported sample-rate ratio $in_rate -> $out_rate (more than 16384 phases)" } }
+    let factor0 = out_rate.to_f64() * 0.97 / in_rate.to_f64()
+    let factor = if factor0 > 1.0 { 1.0 } else { factor0 }
+    let t0 = std.f64.ceil(32.0 / factor).to_u64()
+    let taps = if t0 > 1 { (t0 + 1) & 0xFFFFFFFFFFFFFFFE } else { 1 }
+    let center = (taps - 1) / 2
+    let bank: Vec<f64> = Vec.filled(up * taps, 0.0)
+    let pi = 3.141592653589793
+    let beta = 9.0
+    let i0b = bessel_i0(beta)
+    // every phase is scaled by the phase-0 sum, which keeps the filter's own passband shape
+    let norm = 0.0
+    for p in 0..up {
+        let frac = p.to_f64() / up.to_f64()
+        for i in 0..taps {
+            let d = (i.to_f64() - center.to_f64()) - frac
+            let x = pi * d * factor
+            let s = if x == 0.0 { 1.0 } else { std.f64.sin(x) / x }
+            let w = 2.0 * d / taps.to_f64()
+            let r = 1.0 - w * w
+            let win = if r <= 0.0 { 0.0 } else { bessel_i0(beta * std.f64.sqrt(r)) / i0b }
+            bank[p * taps + i] = s * win
+            if p == 0 { norm = norm + s * win }
+        }
+    }
+    let bank32: Vec<f32> = Vec.filled(up * taps, 0.0f32)
+    for k in 0..up * taps {
+        bank[k] = bank[k] / norm
+        bank32[k] = bank[k].to_f32()
+    }
+    let planes: Vec<Vec<f32>> = []
+    let planes64: Vec<Vec<f64>> = []
+    for c in 0..ch {
+        // `center` zeros stand for the input before frame 0
+        let z: Vec<f32> = Vec.filled(center, 0.0f32)
+        planes.push(z)
+        let z64: Vec<f64> = Vec.filled(center, 0.0)
+        planes64.push(z64)
+    }
+    Resampler { ch, up, down, taps, center, bank, bank32, planes, planes64, wide, base: 0 - center.to_i64(), got: 0, next: 0 }
+}
+
+/// Output frames for `n` input frames: `ceil(n × out / in)`.
+pub fn Resampler.total_out(r: Resampler, n: u64) -> u64 { (n * r.up + r.down - 1) / r.down }

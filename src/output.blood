@@ -1,0 +1,205 @@
+/// Outputs: WAV, raw PCM, native FLAC (via `pkg/flac`) and `null`, to a file or stdout.
+namespace bav
+
+/// Output codecs. `Flac` takes S16 (16-bit) or S32 (24-bit, the top 24 bits).
+@derive(Copy, Eq, Show)
+pub enum Codec { PcmU8, PcmS16, PcmS24, PcmS32, PcmF32, PcmF64, Flac }
+
+pub fn codec_of(s: str) -> Codec fails { BadArg } {
+    if s == "pcm_u8" { Codec.PcmU8 } else if s == "pcm_s16le" { Codec.PcmS16 } else if s == "pcm_s24le" { Codec.PcmS24 }
+    else if s == "pcm_s32le" { Codec.PcmS32 } else if s == "pcm_f32le" { Codec.PcmF32 } else if s == "pcm_f64le" { Codec.PcmF64 }
+    else if s == "flac" { Codec.Flac }
+    else { fail BadArg { msg: "unsupported audio codec '$s' (supported: pcm_u8, pcm_s16le, pcm_s24le, pcm_s32le, pcm_f32le, pcm_f64le, flac)" } }
+}
+
+/// The sample format a PCM codec takes.
+pub fn codec_fmt(c: Codec) -> Fmt {
+    match c {
+        Codec.PcmU8 => Fmt.U8, Codec.PcmS16 => Fmt.S16, Codec.PcmS24 => Fmt.S32, Codec.PcmS32 => Fmt.S32,
+        Codec.PcmF32 => Fmt.F32, Codec.PcmF64 => Fmt.F64, Codec.Flac => Fmt.S16,
+    }
+}
+
+/// Bytes per stored sample.
+pub fn codec_bytes(c: Codec) -> u64 {
+    match c { Codec.PcmU8 => 1, Codec.PcmS16 => 2, Codec.PcmS24 => 3, Codec.PcmS32 => 4, Codec.PcmF32 => 4, Codec.PcmF64 => 8, Codec.Flac => 2 }
+}
+
+/// Raw formats for `-f`.
+pub fn raw_codec(f: str) -> Option<Codec> {
+    if f == "u8" { .Some(Codec.PcmU8) } else if f == "s16le" { .Some(Codec.PcmS16) } else if f == "s24le" { .Some(Codec.PcmS24) }
+    else if f == "s32le" { .Some(Codec.PcmS32) } else if f == "f32le" { .Some(Codec.PcmF32) } else if f == "f64le" { .Some(Codec.PcmF64) }
+    else { .None }
+}
+
+pub struct Output {
+    pub path: str,
+    /// "wav", "flac", "raw" or "null"
+    pub container: str,
+    pub codec: Codec,
+    /// format of the samples handed to `write`
+    pub fmt: Fmt,
+    pub ch: u64,
+    pub rate: u64,
+    pub buf: std.bytes.Bytes,
+    pub started: bool,
+    pub ff: flac.Format,
+    pub pending: std.bytes.Bytes,
+    pub packets: std.bytes.Bytes,
+    pub md5: Md5,
+    pub next_block: u64,
+    pub total: u64,
+    pub min_frame: u64,
+    pub max_frame: u64,
+}
+
+pub fn Output.new(path: str, container: str, codec: Codec, fmt: Fmt, ch: u64, rate: u64) -> Output fails { BadArg } {
+    let is_flac = codec == Codec.Flac
+    if is_flac && (ch == 0 || ch > 8) { fail BadArg { msg: "FLAC supports 1 to 8 channels" } }
+    let bits: u8 = if fmt == Fmt.S32 { 24 } else { 16 }
+    let f = flac.Format { sample_rate: rate.to_u32(), channels: std.num.min(ch, 8).to_u8(), bits_per_sample: bits }
+    if is_flac { let _ = f.frame_bytes() catch { e => { fail BadArg { msg: "FLAC encoder: $e" } } } }
+    Output { path: path.clone(), container: container.clone(), codec, fmt, ch, rate, buf: std.bytes.Bytes.with_capacity(1100000), started: false, ff: f, pending: std.bytes.Bytes.with_capacity(65536), packets: std.bytes.Bytes.with_capacity(65536), md5: Md5.new(), next_block: 0, total: 0, min_frame: 0xFFFFFF, max_frame: 0 }
+}
+
+fn Output.flush(mut o: Output, force: bool) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if !force && o.buf.len() < 1048576 { return }
+    if o.container == "null" { o.buf.clear(); return }
+    if o.path == "-" || o.path == "pipe:" || o.path == "pipe:1" {
+        std.sys.Stdio.write_out(o.buf)?
+    } else {
+        let fd = std.sys.Fs.open(o.path, if o.started { std.sys.OpenHow.Append } else { std.sys.OpenHow.Truncate })?
+        let r = try std.sys.Fs.write_all(fd, o.buf)
+        std.sys.Fs.close_quiet(move fd)
+        r?
+    }
+    o.started = true
+    o.buf.clear()
+}
+
+/// Appends `b` to the output. Large blocks skip the buffer and go straight to the file.
+pub fn Output.emit(mut o: Output, b: std.bytes.Bytes) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if o.container == "null" { return }
+    if b.len() < 1048576 {
+        o.buf.push_bytes(b.view_of())
+        o.flush(false)?
+        return
+    }
+    if o.buf.len() > 0 || !o.started { o.flush(true)? }
+    if o.path == "-" || o.path == "pipe:" || o.path == "pipe:1" {
+        std.sys.Stdio.write_out(b)?
+    } else {
+        let fd = std.sys.Fs.open(o.path, std.sys.OpenHow.Append)?
+        let r = try std.sys.Fs.write_all(fd, b)
+        std.sys.Fs.close_quiet(move fd)
+        r?
+    }
+}
+
+/// Writes the WAV header for `frames` frames (plain PCM or IEEE float `fmt ` chunk).
+pub fn Output.header(mut o: Output, frames: u64) {
+    if o.container != "wav" { return }
+    let bps = codec_bytes(o.codec)
+    let align = bps * o.ch
+    let data = frames * align
+    let data32: u32 = if data > 0xFFFFFFF0 { 0xFFFFFFFF } else { data.to_u32() }
+    let riff: u32 = if data > 0xFFFFFFF0 { 0xFFFFFFFF } else { (data + 36).to_u32() }
+    let tag: u16 = if o.codec == Codec.PcmF32 || o.codec == Codec.PcmF64 { 3 } else { 1 }
+    o.buf.push_str("RIFF")
+    o.buf.push_u32_le(riff)
+    o.buf.push_str("WAVEfmt ")
+    o.buf.push_u32_le(16)
+    o.buf.push_u16_le(tag)
+    o.buf.push_u16_le(o.ch.to_u16())
+    o.buf.push_u32_le(o.rate.to_u32())
+    o.buf.push_u32_le((o.rate * align).to_u32())
+    o.buf.push_u16_le(align.to_u16())
+    o.buf.push_u16_le((bps * 8).to_u16())
+    o.buf.push_str("data")
+    o.buf.push_u32_le(data32)
+}
+
+fn push_sample(mut b: std.bytes.Bytes, c: Codec, x: Buf, k: u64) {
+    match c {
+        Codec.PcmU8 => { b.push_byte(x.i[k].to_u8()) },
+        Codec.PcmS16 => { b.push_u16_le((x.i[k] & 65535).to_u16()) },
+        Codec.PcmS24 => { b.push_u24_le(((x.i[k] >> 8) & 16777215).to_u32()) },
+        Codec.PcmS32 => { b.push_u32_le((x.i[k].to_i64() & 4294967295).to_u32()) },
+        Codec.PcmF32 => { b.push_u32_le(x.f[k].to_bits()) },
+        Codec.PcmF64 => { b.push_u64_le(x.d[k].to_bits()) },
+        Codec.Flac => {},
+    }
+}
+
+/// Encodes the pending PCM in parallel jobs of whole blocks once there is enough of it (all of it
+/// with `last`) and writes the frames out.
+pub fn Output.drain(mut o: Output, last: bool) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, BadArg } {
+    let stride = o.ch * (if o.fmt == Fmt.S32 { 3 } else { 2 })
+    let block = 4096 * stride
+    let per = 32 * block
+    let width = std.num.max(std.tasks.Tasks.width(), 1)
+    let p = o.pending.view_of()
+    if !last && p.len() < per * width * 2 { return }
+    let usable = if last { p.len() } else { (p.len() / block) * block }
+    o.md5.update(p[0..usable])
+    let jobs: Vec<EncJob> = []
+    let at: u64 = 0
+    while at < usable {
+        let len = std.num.min(per, usable - at)
+        let v: Vec<u8> = Vec.with_capacity_u8(len)
+        for k in at..at + len { v.push(p[k]) }
+        jobs.push(EncJob { format: o.ff, pcm: v, base: o.next_block + at / block })
+        at += len
+    }
+    let parts = std.tasks.par_map_dynamic(jobs, 1, run_enc)
+    for part in parts {
+        if !part.error.is_empty() { fail BadArg { msg: part.error.clone() } }
+        if part.min_frame < o.min_frame { o.min_frame = part.min_frame }
+        if part.max_frame > o.max_frame { o.max_frame = part.max_frame }
+        o.packets.push_bytes(part.data.view_of())
+    }
+    o.next_block += (usable + block - 1) / block
+    o.total += usable / stride
+    let rest = std.bytes.Bytes.with_capacity(per * width * 2 + block)
+    rest.push_bytes(p[usable..p.len()])
+    o.pending = rest
+    // frames are written after the header, which needs the final MD5: keep them in a file-sized
+    // buffer only up to a point, then spill to the output after a placeholder header
+    if o.packets.len() > 67108864 { o.spill()? }
+}
+
+/// Writes a placeholder header (rewritten at the end) and the frames so far.
+fn Output.spill(mut o: Output) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if !o.started {
+        let h = flac_header(o.ff, 4096, 4096, 0, 0, 0, Vec.filled(16, 0u8))
+        o.buf.push_bytes(h.view_of())
+    }
+    o.buf.push_bytes(o.packets.view_of())
+    o.packets.clear()
+    o.flush(true)?
+}
+
+fn is_pipe(path: str) -> bool { path == "-" || path.starts_with("pipe:") }
+
+/// Flushes everything; FLAC writes its STREAMINFO (with the final MD5) in front of the frames.
+pub fn Output.finish(mut o: Output) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError, BadArg } {
+    if o.codec == Codec.Flac && o.container != "null" {
+        o.drain(true)?
+        let mn = if o.total < 4096 { o.total } else { 4096 }
+        let h = flac_header(o.ff, mn, std.num.min(o.total, 4096), if o.max_frame == 0 { 0 } else { o.min_frame }, o.max_frame, o.total, o.md5.digest())
+        if o.started && !is_pipe(o.path) {
+            o.buf.push_bytes(o.packets.view_of())
+            o.packets.clear()
+            o.flush(true)?
+            let fd = std.sys.Fs.open(o.path, std.sys.OpenHow.WriteOnly)?
+            let r = try std.sys.Fs.write_at(fd, 0, h.view_of())
+            std.sys.Fs.close_quiet(move fd)
+            let _ = r?
+            return
+        }
+        if o.started { fail BadArg { msg: "FLAC output to a pipe is limited to 64 MiB of frames" } }
+        o.buf.push_bytes(h.view_of())
+        o.buf.push_bytes(o.packets.view_of())
+    }
+    o.flush(true)?
+}

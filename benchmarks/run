@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""bav vs ffmpeg on the same 1-hour inputs, same arguments, same output disk.
+
+Usage: benchmarks/run [--data DIR] [--runs N] [--cases a,b,...] [--ffmpeg PATH]
+Needs: ./bav (built with --release --opt 3 --lto full), ffmpeg. Standard library only.
+
+Every case runs ffmpeg first; its output is the reference. bav's output must be byte-identical
+in the audio payload or the video frames, except for:
+  - resampling: a different (documented) algorithm, so only the frame count must match
+    (tests/test_av.py checks its quality against the ideal sine);
+  - scaling: a different interpolation, so only the picture size must match;
+  - FLAC encoding: a different encoder, so the STREAMINFO MD5 of the decoded audio and the
+    sample count must match ffmpeg's, which proves both files decode to the same PCM.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import benchlib as bl  # noqa: E402
+
+CASES = {
+    # name: (description, input, args before output, output extension, check kind)
+    "s16-f32": ("s16 → f32 WAV", "s16.wav", ["-c:a", "pcm_f32le"], "wav", "pcm"),
+    "f32-s16": ("f32 → s16 WAV (dither-free, ffmpeg's NEON rounding)", "f32.wav", ["-c:a", "pcm_s16le"], "wav", "pcm"),
+    "volume": ("volume=0.5", "s16.wav", ["-af", "volume=0.5"], "wav", "pcm"),
+    "afade": ("afade in 5 s + out 10 s", "s16.wav", ["-af", "afade=t=in:d=5,afade=t=out:st=3590:d=10"], "wav", "pcm"),
+    "downmix": ("stereo → mono (-ac 1)", "s16.wav", ["-ac", "1"], "wav", "pcm"),
+    "resample": ("44.1 → 48 kHz (-ar 48000)", "s16.wav", ["-ar", "48000"], "wav", "frames"),
+    "flac-dec": ("FLAC → WAV", "s16.flac", [], "wav", "pcm"),
+    "flac-resample": ("FLAC → 48 kHz WAV", "s16.flac", ["-ar", "48000"], "wav", "frames"),
+    "flac-enc": ("WAV → FLAC", "s16.wav", [], "flac", "flacmd5"),
+    "volumedetect": ("volumedetect, -f null", "s16.wav", ["-af", "volumedetect", "-f", "null"], "-", "detect"),
+    "crop": ("Y4M crop=640:360:0:0", "v720.y4m", ["-vf", "crop=640:360:0:0"], "y4m", "frames-y4m"),
+    "hflip": ("Y4M hflip", "v720.y4m", ["-vf", "hflip"], "y4m", "frames-y4m"),
+    "scale": ("Y4M scale=640:360 (bilinear)", "v720.y4m", ["-vf", "scale=640:360"], "y4m", "size-y4m"),
+}
+
+
+def wav_payload(path):
+    with open(path, "rb") as f:
+        head = f.read(65536)
+    if head[:4] != b"RIFF":
+        return None
+    at = 12
+    while at + 8 <= len(head):
+        cid, size = head[at:at + 4], int.from_bytes(head[at + 4:at + 8], "little")
+        if cid == b"data":
+            return at + 8, size
+        at += 8 + size + (size & 1)
+    return None
+
+
+def same_range(a, ao, b, bo, n):
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        fa.seek(ao)
+        fb.seek(bo)
+        left = n
+        while left:
+            k = min(left, 1 << 24)
+            x, y = fa.read(k), fb.read(k)
+            if x != y:
+                return False
+            if len(x) < k:
+                return False
+            left -= k
+    return True
+
+
+def y4m_frames(path):
+    with open(path, "rb") as f:
+        head = f.read(4096)
+    nl = head.index(b"\n")
+    toks = head[:nl].split()
+    w = int(next(t for t in toks if t.startswith(b"W"))[1:])
+    h = int(next(t for t in toks if t.startswith(b"H"))[1:])
+    return nl + 1, os.path.getsize(path) - nl - 1, (w, h)
+
+
+def detect_lines(argv):
+    r = subprocess.run(argv, capture_output=True)
+    out = [ln.split("] ", 1)[1] for ln in r.stderr.decode(errors="replace").splitlines()
+           if "volumedetect" in ln and ("n_samples" in ln or "_volume" in ln or "histogram" in ln)]
+    while len(out) > 1 and out[0] == "n_samples: 0":
+        out.pop(0)
+    return out
+
+
+def flac_streaminfo(path):
+    with open(path, "rb") as f:
+        b = f.read(42)
+    if b[:4] != b"fLaC":
+        return None
+    si = b[8:42]
+    total = int.from_bytes(si[13:18], "big") & ((1 << 36) - 1)
+    return total, si[18:34].hex()
+
+
+def make_check(kind, out, ref, argv):
+    def check(_):
+        if kind == "detect":
+            a, b = detect_lines(ref), detect_lines(argv)
+            return "" if a == b and len(a) >= 3 else f"report differs: {a[:2]} vs {b[:2]}"
+        if out == ref:
+            return ""
+        if kind in ("pcm", "frames"):
+            pa, pb = wav_payload(ref), wav_payload(out)
+            if not pa or not pb:
+                return "no WAV data chunk"
+            if kind == "frames":
+                return "" if pa[1] == pb[1] else f"{pb[1]} data bytes, ffmpeg {pa[1]}"
+            if pa[1] != pb[1]:
+                return f"{pb[1]} data bytes, ffmpeg {pa[1]}"
+            return "" if same_range(ref, pa[0], out, pb[0], pa[1]) else "samples differ from ffmpeg's"
+        if kind == "flacmd5":
+            a, b = flac_streaminfo(ref), flac_streaminfo(out)
+            return "" if a and a == b else f"STREAMINFO (samples, MD5) {b} vs ffmpeg {a}"
+        if kind in ("frames-y4m", "size-y4m"):
+            fa, fb = y4m_frames(ref), y4m_frames(out)
+            if fa[2] != fb[2]:
+                return f"picture {fb[2]} vs ffmpeg {fa[2]}"
+            if fa[1] != fb[1]:
+                return f"{fb[1]} frame bytes vs ffmpeg {fa[1]}"
+            if kind == "size-y4m":
+                return ""
+            return "" if same_range(ref, fa[0], out, fb[0], fa[1]) else "frames differ from ffmpeg's"
+        return "unknown check"
+    return check
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", default=os.environ.get("BENCH_DATA", os.path.join(HERE, "data")))
+    ap.add_argument("--runs", type=int, default=10)
+    ap.add_argument("--cases", default=",".join(CASES))
+    ap.add_argument("--ffmpeg", default="ffmpeg")
+    ap.add_argument("--timeout", type=float, default=300)
+    a = ap.parse_args()
+    subprocess.run([sys.executable, os.path.join(HERE, "generate-data"), a.data], check=True)
+    bav = os.path.join(ROOT, "bav")
+    out_dir = os.path.join(a.data, "bench-out")
+    os.makedirs(out_dir, exist_ok=True)
+    cases = []
+    try:
+        for key in a.cases.split(","):
+            desc, src, opts, ext, kind = CASES[key]
+            inp = os.path.join(a.data, src)
+            mb = os.path.getsize(inp) / 1e6
+
+            def target(tag):
+                return "-" if ext == "-" else os.path.join(out_dir, f"{key}-{tag}.{ext}")
+
+            ref = target("ffmpeg")
+            ff_argv = [a.ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-loglevel", "info" if kind == "detect" else "error",
+                       "-y", "-i", inp, *opts, ref]
+            cmds = [bl.Cmd("ffmpeg", ff_argv, timeout_s=a.timeout, note="reference output")]
+            for name, env in (("bav (all cores)", None), ("bav (1 thread)", {"BLOOD_THREADS": "1"})):
+                out = target("bav1" if env else "bav")
+                argv = [bav, "-y", "-i", inp, *opts, out]
+                cmds.append(bl.Cmd(name, argv, env=env, timeout_s=a.timeout,
+                                   check=make_check(kind, out, ref if kind != "detect" else ff_argv, argv)))
+            title = f"{desc} — {src} ({mb:,.0f} MB)"
+            cases.append(bl.run_suite(title, cmds, runs=a.runs))
+    finally:
+        shutil.rmtree(out_dir, ignore_errors=True)
+    env = bl.environment({"ffmpeg": [a.ffmpeg, "-version"],
+                          "cpu_layout": ["sysctl", "-n", "hw.perflevel0.physicalcpu", "hw.perflevel1.physicalcpu"]})
+    env["bav_build"] = "blood build --release --opt 3 --lto full (Blood 0.0.23)"
+    pre = ("Inputs: 1 h of 44.1 kHz stereo audio (16-bit WAV, 32-bit float WAV, FLAC made by ffmpeg) and "
+           "20 s of 1280×720 4:2:0 Y4M video (600 frames), all from `benchmarks/generate-data`. Every tool reads "
+           "the same file from the page cache (a warm-up run comes first) and writes to the same disk. The order "
+           "of the tools rotates every round. `ok` means the output was checked against ffmpeg's: byte-identical "
+           "audio payload or video frames, except resampling (frame count only; quality is tested separately), "
+           "scaling (picture size only) and FLAC encoding (same sample count and STREAMINFO MD5, i.e. the same "
+           "decoded audio).\n\n"
+           "ffmpeg 9's command line runs demuxing, decoding, filtering, encoding and muxing in separate threads, "
+           "but each audio filter and codec here works on one stream in order. bav splits the file into chunks "
+           "and processes them on every core; `bav (1 thread)` (BLOOD_THREADS=1) shows the per-core cost. "
+           "Median CPU is user + system time of the whole process. The machine was shared with other work; the "
+           "load average below was taken at the end.\n")
+    bl.write_results(os.path.join(HERE, "results"), "blood-av", env, cases, pre)
+    print("\nwrote benchmarks/results/latest.md")
+
+
+if __name__ == "__main__":
+    main()

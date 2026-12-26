@@ -1,0 +1,577 @@
+/// The parallel audio pipeline. The input is cut into jobs on ffmpeg's packet grid; each job
+/// reads, filters, converts and encodes its packets on its own core, and the main thread writes
+/// the results in order. Every sample is computed exactly as a single pass would compute it.
+namespace bav
+
+/// What a job reads.
+@derive(Copy, Eq, Show)
+pub enum Src { WavFile, FlacRegion, Pcm }
+
+pub struct Job {
+    pub src: Src,
+    pub path: str,
+    pub wav: Wav,
+    pub fmt: Fmt,
+    pub ch: u64,
+    pub rate: u64,
+    pub plan: Plan,
+    /// WavFile and Pcm: input frames `a..b`; Resample jobs: output frames `a..b`
+    pub a: u64,
+    pub b: u64,
+    /// FlacRegion: frames whose header starts in bytes `r0..r1`; reading may run to `r_end`
+    pub r0: u64,
+    pub r1: u64,
+    pub r_end: u64,
+    pub file_end: u64,
+    pub header: Vec<u8>,
+    /// FLAC and Pcm: bytes per stored sample and the shift to the decoder's output scale
+    pub bps: u64,
+    pub shift: u64,
+    /// Pcm: samples for frames `pcm_first..`
+    pub pcm: Vec<u8>,
+    pub pcm_first: u64,
+    /// packet grid: packets start at `grid0 + k × step`
+    pub grid0: u64,
+    pub step: u64,
+    pub resample: bool,
+    pub bank: Vec<f32>,
+    pub bank64: Vec<f64>,
+    pub up: u64,
+    pub down: u64,
+    pub taps: u64,
+    pub center: u64,
+    /// only decode (FLAC before resampling): return PCM, no output
+    pub decode_only: bool,
+    /// When set, the job writes its output itself at byte `out_at` of `out_path` (pwrite).
+    pub direct: bool,
+    pub out_path: str,
+    pub out_at: u64,
+}
+
+pub struct Part {
+    pub out: std.bytes.Bytes,
+    pub frames: u64,
+    pub hist: Vec<u64>,
+    pub has_hist: bool,
+    pub error: str,
+    pub pcm: std.bytes.Bytes,
+    pub first: u64,
+}
+
+fn empty_part() -> Part {
+    Part { out: std.bytes.Bytes.with_capacity(0), frames: 0, hist: [], has_hist: false, error: "", pcm: std.bytes.Bytes.with_capacity(0), first: 0 }
+}
+
+fn fail_part(msg: str) -> Part {
+    let p = empty_part()
+    p.error = msg.clone()
+    p
+}
+
+/// Reads exactly `n` bytes at `off` (fewer only at the end of the file).
+/// Writes `b` at byte `at` of the existing file `path`.
+pub fn pwrite_all(path: str, at: u64, b: [u8]) -> str needs { std.os.Libc } {
+    let opened = try std.os.open(path, std.os.O_WRONLY, 0)
+    let fd = match opened {
+        .Ok(fd) => fd,
+        .Err(e) => { return "cannot open $path: $e" },
+    }
+    let done: u64 = 0
+    let err = ""
+    while done < b.len() {
+        let r = try fd.pwrite(b[done..b.len()], at + done)
+        match r {
+            .Ok(k) => {
+                if k == 0 {
+                    err = "write to $path made no progress"
+                    break
+                }
+                done += k
+            },
+            .Err(e) => {
+                err = "write to $path failed: $e"
+                break
+            },
+        }
+    }
+    std.os.close_quiet(move fd)
+    err
+}
+
+/// In direct mode the job's bytes go straight to their place in the output file.
+fn deliver(j: Job, mut part: Part) needs { std.os.Libc } {
+    if !j.direct || part.out.len() == 0 { return }
+    let e = pwrite_all(j.out_path, j.out_at, part.out.view_of())
+    if !e.is_empty() { part.error = e }
+    part.out = std.bytes.Bytes.with_capacity(0)
+}
+
+fn pread_all(path: str, off: u64, n: u64) -> Result<Vec<u8>, str> needs { std.os.Libc } {
+    let opened = try std.os.open(path, std.os.O_RDONLY, 0)
+    let fd = match opened {
+        .Ok(fd) => fd,
+        .Err(e) => { return .Err("cannot open: $e") },
+    }
+    let buf: Vec<u8> = Vec.filled(n, 0u8)
+    let got: u64 = 0
+    let err = ""
+    while got < n {
+        let r = try fd.pread(mut buf[got..n], off + got)
+        match r {
+            .Ok(k) => {
+                if k == 0 { break }
+                got += k
+            },
+            .Err(e) => {
+                err = "read failed: $e"
+                break
+            },
+        }
+    }
+    std.os.close_quiet(move fd)
+    if !err.is_empty() { return .Err(err) }
+    if got < n { buf.truncate(got) }
+    .Ok(buf)
+}
+
+/// Encodes a converted packet for the output codec (FLAC: packed 16- or 24-bit PCM).
+pub fn encode_into(mut out: std.bytes.Bytes, c: Codec, y: Buf) {
+    let n = y.ch * y.frames
+    match c {
+        Codec.PcmU8 => { for k in 0..n { out.push_byte(y.i[k].to_u8()) } },
+        Codec.PcmS16 => { for k in 0..n { out.push_u16_le((y.i[k] & 65535).to_u16()) } },
+        Codec.PcmS24 => { for k in 0..n { out.push_u24_le(((y.i[k] >> 8) & 16777215).to_u32()) } },
+        Codec.PcmS32 => { for k in 0..n { out.push_u32_le(u32_of(y.i[k])) } },
+        Codec.PcmF32 => { for k in 0..n { out.push_u32_le(y.f[k].to_bits()) } },
+        Codec.PcmF64 => { for k in 0..n { out.push_u64_le(y.d[k].to_bits()) } },
+        Codec.Flac => {
+            if y.fmt == Fmt.S32 { for k in 0..n { out.push_u24_le(((y.i[k] >> 8) & 16777215).to_u32()) } }
+            else { for k in 0..n { out.push_u16_le((y.i[k] & 65535).to_u16()) } }
+        },
+    }
+}
+
+fn u32_of(v: i32) -> u32 { if v < 0 { (v.to_i64() + 4294967296).to_u32() } else { v.to_u32() } }
+
+/// Packed little-endian decoder output (`bps` bytes, shifted by `shift`) to a buffer.
+pub fn decode_packed(b: [u8], bps: u64, shift: u64, fmt: Fmt, ch: u64, frames: u64) -> Buf {
+    let o = Buf.new(fmt, ch, frames)
+    let n = ch * frames
+    let sh = shift.to_i64()
+    if bps == 2 {
+        for k in 0..n {
+            let v = b[2 * k].to_i64() | (b[2 * k + 1].to_i64() << 8)
+            o.i[k] = ((if v >= 32768 { v - 65536 } else { v }) << sh).to_i32()
+        }
+    } else if bps == 3 {
+        for k in 0..n {
+            let v = b[3 * k].to_i64() | (b[3 * k + 1].to_i64() << 8) | (b[3 * k + 2].to_i64() << 16)
+            o.i[k] = ((if v >= 8388608 { v - 16777216 } else { v }) << sh).to_i32()
+        }
+    } else if bps == 1 {
+        for k in 0..n {
+            let v = b[k].to_i64()
+            o.i[k] = ((if v >= 128 { v - 256 } else { v }) << sh).to_i32()
+        }
+    } else {
+        for k in 0..n {
+            let at = 4 * k
+            o.i[k] = u32_to_i32(b[at].to_u32() | (b[at + 1].to_u32() << 8) | (b[at + 2].to_u32() << 16) | (b[at + 3].to_u32() << 24))
+        }
+    }
+    o
+}
+
+/// Runs the filter chain on one packet whose first frame is `cur` in the filtered stream.
+pub fn filter_packet(p: Plan, move b0: Buf, cur: u64, rate: u64, mut det: Detect) -> Buf {
+    let b = move b0
+    for f in p.filters {
+        let want = filter_fmt(f, b.fmt, p.out_fmt)
+        b = convert(move b, want)
+        match f {
+            Filter.Volume(v, pr) => { apply_volume(v, pr, mut b) },
+            Filter.Afade(fd) => { apply_fade(fd, mut b, cur, rate) },
+            Filter.VolumeDetect => { det.add(b) },
+        }
+    }
+    b
+}
+
+/// Filters, remixes, converts, trims to the output window and encodes one packet that starts at
+/// absolute input frame `abs`.
+fn finish_packet(j: Job, move b: Buf, abs: u64, mut det: Detect, mut out: std.bytes.Bytes) -> u64 {
+    let p = j.plan
+    let y0 = filter_packet(p, move b, abs - p.start, j.rate, mut det)
+    let mixed = y0.ch != p.out_ch
+    let y1 = remix(move y0, p.out_ch, p.out_fmt)
+    let y = if mixed { convert_planar(move y1, p.out_fmt) } else { convert(move y1, p.out_fmt) }
+    let o0 = abs - p.start
+    let o1 = o0 + y.frames
+    let lo = std.num.max(o0, p.skip)
+    let hi = std.num.min(o1, p.skip + p.keep)
+    if hi <= lo { return 0 }
+    if p.container != "null" {
+        if lo == o0 && hi == o1 { encode_into(mut out, p.codec, y) } else { encode_into(mut out, p.codec, y.slice(lo - o0, hi - o0)) }
+    }
+    hi - lo
+}
+
+/// A WAV job: frames `a..b`, cut on the packet grid.
+fn run_wav(j: Job) -> Part needs { std.os.Libc } {
+    let w = j.wav
+    let raw = match pread_all(j.path, w.data_offset + j.a * w.block_align, (j.b - j.a) * w.block_align) {
+        .Ok(v) => v,
+        .Err(e) => { return fail_part(e) },
+    }
+    if raw.len() < (j.b - j.a) * w.block_align { return fail_part("file shorter than its header says") }
+    let part = empty_part()
+    part.out = std.bytes.Bytes.with_capacity((j.b - j.a) * j.plan.out_ch * 8)
+    let det = Detect.new()
+    let pos = j.a
+    while pos < j.b {
+        let g = pos - j.grid0
+        let len = std.num.min(j.step - g % j.step, j.b - pos)
+        let off = (pos - j.a) * w.block_align
+        let b = decode_pcm(raw[off..off + len * w.block_align], w.kind, w.channels, len)
+        part.frames += finish_packet(j, move b, pos, mut det, mut part.out)
+        pos += len
+    }
+    part.hist = det.hist
+    part.has_hist = true
+    deliver(j, mut part)
+    part
+}
+
+fn crc8(d: [u8], a: u64, n: u64) -> u8 {
+    let c: u64 = 0
+    for k in a..a + n {
+        c = c ^ d[k].to_u64()
+        for _ in 0..8 { c = if (c & 128) != 0 { ((c << 1) ^ 7) & 255 } else { (c << 1) & 255 } }
+    }
+    c.to_u8()
+}
+
+/// Length of a valid FLAC frame header at `at` (sync code, legal fields, CRC-8), or 0.
+pub fn flac_header_len(d: [u8], at: u64) -> u64 {
+    if at + 6 > d.len() || d[at] != 0xFF || (d[at + 1] & 0xFE) != 0xF8 { return 0 }
+    let bs = d[at + 2] >> 4
+    let sr = d[at + 2] & 15
+    let chn = d[at + 3] >> 4
+    if bs == 0 || sr == 15 || chn > 10 || (d[at + 3] & 1) != 0 || ((d[at + 3] >> 1) & 7) == 3 { return 0 }
+    let c = d[at + 4]
+    let extra: u64 = if c < 0x80 { 0 } else if (c & 0xE0) == 0xC0 { 1 } else if (c & 0xF0) == 0xE0 { 2 } else if (c & 0xF8) == 0xF0 { 3 }
+        else if (c & 0xFC) == 0xF8 { 4 } else if (c & 0xFE) == 0xFC { 5 } else if c == 0xFE { 6 } else { return 0 }
+    let q = at + 5
+    if q + extra > d.len() { return 0 }
+    for k in 0..extra { if (d[q + k] & 0xC0) != 0x80 { return 0 } }
+    let e = q + extra + (if bs == 6 { 1 } else if bs == 7 { 2 } else { 0 }) + (if sr == 12 { 1 } else if sr == 13 || sr == 14 { 2 } else { 0 })
+    if e >= d.len() || crc8(d, at, e - at) != d[e] { return 0 }
+    e + 1 - at
+}
+
+fn next_header(d: [u8], from: u64, limit: u64) -> u64 {
+    let k = from
+    while k + 1 < limit {
+        if d[k] == 0xFF && (d[k + 1] & 0xFE) == 0xF8 && flac_header_len(d, k) > 0 { return k }
+        k += 1
+    }
+    limit
+}
+
+/// A FLAC job: decodes the frames whose headers start in `r0..r1` (ffmpeg's packets are frames).
+fn run_flac(j: Job) -> Part needs { std.os.Libc } {
+    let d = match pread_all(j.path, j.r0, j.r_end - j.r0) {
+        .Ok(v) => v,
+        .Err(e) => { return fail_part(e) },
+    }
+    let at_eof = j.r_end >= j.file_end
+    let dec = flac.Decoder.from_stream_header(j.header.view_of()) catch { e => { return fail_part("FLAC header: $e") } }
+    let info = dec.info()
+    let part = empty_part()
+    let det = Detect.new()
+    let limit = d.len()
+    let s = next_header(d, 0, std.num.min(limit, j.r1 - j.r0))
+    let frame: Vec<u8> = []
+    let first = true
+    while s < j.r1 - j.r0 {
+        // the frame ends at the next header that makes it decode (a header-like pattern inside
+        // the audio data fails the frame CRC and is skipped)
+        let t = next_header(d, s + 2, limit)
+        let decoded = false
+        let fi = flac.FrameInfo { samples_per_channel: 0, position: flac.FramePosition.Sample(0) }
+        loop {
+            if t >= limit && !at_eof { return fail_part("FLAC frame runs past the read window") }
+            let r = try dec.decode_frame_into(d[s..t], mut frame)
+            match r {
+                .Ok(x) => {
+                    fi = x
+                    decoded = true
+                },
+                .Err(_) => {},
+            }
+            if decoded || t >= limit { break }
+            t = next_header(d, t + 2, limit)
+        }
+        if !decoded {
+            if first {
+                // a false header at the start of the region: try the next one
+                s = next_header(d, s + 2, std.num.min(limit, j.r1 - j.r0))
+                continue
+            }
+            return fail_part("undecodable FLAC frame")
+        }
+        first = false
+        let abs = match fi.position {
+            flac.FramePosition.Frame(i) => i * j.step,
+            flac.FramePosition.Sample(x) => x,
+        }
+        let n = fi.samples_per_channel
+        if j.decode_only {
+            if part.pcm.len() == 0 { part.first = abs }
+            part.pcm.push_bytes(frame.view_of())
+        } else {
+            let p = j.plan
+            // input -ss / -t window
+            let lo = std.num.max(abs, p.start)
+            let hi = std.num.min(abs + n, p.end)
+            if hi > lo {
+                let b = decode_packed(frame.view_of()[(lo - abs) * j.ch * j.bps..(hi - abs) * j.ch * j.bps], j.bps, j.shift, j.fmt, j.ch, hi - lo)
+                part.frames += finish_packet(j, move b, lo, mut det, mut part.out)
+            }
+        }
+        s = t
+    }
+    let _ = info
+    part.hist = det.hist
+    part.has_hist = true
+    part
+}
+
+/// A resampling job: output frames `a..b` (of the trimmed, filtered stream).
+fn run_resample(j: Job) -> Part needs { std.os.Libc } {
+    let p = j.plan
+    let n = p.end - p.start
+    // input frames (of the trimmed stream) the outputs read
+    let lo_i = ((j.a * j.down) / j.up).to_i64() - j.center.to_i64()
+    let hi_i = (((j.b - 1) * j.down) / j.up).to_i64() - j.center.to_i64() + j.taps.to_i64()
+    let lo = if lo_i < 0 { 0 } else { lo_i.to_u64() }
+    let hi = std.num.min(if hi_i < 0 { 0 } else { hi_i.to_u64() }, n)
+    let rch = std.num.min(j.ch, p.out_ch)
+    let wide = j.bank64.len() > 0
+    let planes: Vec<Vec<f32>> = []
+    let planes64: Vec<Vec<f64>> = []
+    for c in 0..rch {
+        let v: Vec<f32> = Vec.with_capacity(hi - lo + 1)
+        planes.push(v)
+        let v64: Vec<f64> = []
+        planes64.push(v64)
+    }
+    let det = Detect.new()
+    if hi > lo {
+        // whole packets around lo..hi, filtered as a single pass would
+        let a0 = p.start + lo
+        let a1 = p.start + hi
+        let g0 = a0 - (a0 - j.grid0) % j.step
+        let pa = std.num.max(g0, p.start)
+        let raw: Vec<u8> = []
+        let bpf: u64 = 0
+        if j.src == Src.WavFile {
+            bpf = j.wav.block_align
+            raw = match pread_all(j.path, j.wav.data_offset + pa * bpf, (a1 - pa + j.step) * bpf) {
+                .Ok(v) => v,
+                .Err(e) => { return fail_part(e) },
+            }
+        } else {
+            bpf = j.bps * j.ch
+        }
+        let s16_src = if j.src == Src.WavFile { match j.wav.kind { Kind.S16 => true, _ => false } } else { j.bps == 2 && j.shift == 0 && j.fmt == Fmt.S16 }
+        let pos = pa
+        if s16_src && !wide && p.filters.is_empty() && rch == j.ch {
+            // no filters, no remix: 16-bit samples go straight into the float planes (exact: x / 32768)
+            let src = if j.src == Src.WavFile { raw.view_of() } else { j.pcm.view_of() }
+            let base = if j.src == Src.WavFile { pa } else { j.pcm_first }
+            if j.src == Src.WavFile && (a1 - pa) * bpf > raw.len() { return fail_part("file shorter than its header says") }
+            for c in 0..rch {
+                for f in a0..a1 {
+                    let at = ((f - base) * rch + c) * 2
+                    let v = (src[at].to_i32() | (src[at + 1].to_i32() << 8))
+                    let sv = if v >= 32768 { v - 65536 } else { v }
+                    planes[c].push(sv.to_f32() * 0.000030517578125f32)
+                }
+            }
+            pos = a1
+        }
+        while pos < a1 {
+            let len = std.num.min(j.step - (pos - j.grid0) % j.step, p.end - pos)
+            let b = if j.src == Src.WavFile {
+                let off = (pos - pa) * bpf
+                if off + len * bpf > raw.len() { return fail_part("file shorter than its header says") }
+                decode_pcm(raw[off..off + len * bpf], j.wav.kind, j.ch, len)
+            } else {
+                let off = (pos - j.pcm_first) * bpf
+                decode_packed(j.pcm.view_of()[off..off + len * bpf], j.bps, j.shift, j.fmt, j.ch, len)
+            }
+            let y = filter_packet(p, move b, pos - p.start, j.rate, mut det)
+            let work = if wide { Fmt.F64 } else { Fmt.F32 }
+            let x0 = convert(move y, work)
+            let x = if x0.ch > rch { remix(move x0, rch, work) } else { x0 }
+            // keep frames lo..hi only
+            let f0 = std.num.max(pos, a0)
+            let f1 = std.num.min(pos + len, a1)
+            for c in 0..rch {
+                if wide { for f in f0..f1 { planes64[c].push(x.d[(f - pos) * rch + c]) } }
+                else { for f in f0..f1 { planes[c].push(x.f[(f - pos) * rch + c]) } }
+            }
+            pos += len
+        }
+    }
+    let m = j.b - j.a
+    let out_y = Buf.new(if wide { Fmt.F64 } else { Fmt.F32 }, rch, m)
+    let taps = j.taps
+    let lo_s = lo.to_i64()
+    let hi_s = hi.to_i64()
+    if wide {
+        for q in 0..m {
+            let pos = (j.a + q) * j.down
+            let first = (pos / j.up).to_i64() - j.center.to_i64()
+            let wb = (pos % j.up) * taps
+            let inside = first >= lo_s && first + taps.to_i64() <= hi_s
+            for c in 0..rch {
+                let acc = 0.0
+                if inside {
+                    let at = (first - lo_s).to_u64()
+                    for i in 0..taps { acc = acc + j.bank64[wb + i] * planes64[c][at + i] }
+                } else {
+                    for i in 0..taps {
+                        let x = first + i.to_i64()
+                        if x >= lo_s && x < hi_s { acc = acc + j.bank64[wb + i] * planes64[c][(x - lo_s).to_u64()] }
+                    }
+                }
+                out_y.d[q * rch + c] = acc
+            }
+        }
+    } else {
+        // one channel at a time; four independent accumulators so the fused multiply-adds overlap
+        for c in 0..rch {
+            let pl = planes[c].view_of()
+            let bank = j.bank.view_of()
+            let ph = (j.a * j.down) % j.up
+            let first = ((j.a * j.down) / j.up).to_i64() - j.center.to_i64()
+            for q in 0..m {
+                let wb = ph * taps
+                let acc = 0.0f32
+                if first >= lo_s && first + taps.to_i64() <= hi_s {
+                    let at = (first - lo_s).to_u64()
+                    if taps == 32 {
+                        // the common upsampling case: fixed-size windows, so the bounds checks fold away
+                        let w = bank[wb..wb + 32]
+                        let xs = pl[at..at + 32]
+                        let s0 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(w, 0), std.simd.f32x4.load_slice(xs, 0), std.simd.f32x4.mul(std.simd.f32x4.load_slice(w, 16), std.simd.f32x4.load_slice(xs, 16)))
+                        let s1 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(w, 4), std.simd.f32x4.load_slice(xs, 4), std.simd.f32x4.mul(std.simd.f32x4.load_slice(w, 20), std.simd.f32x4.load_slice(xs, 20)))
+                        let s2 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(w, 8), std.simd.f32x4.load_slice(xs, 8), std.simd.f32x4.mul(std.simd.f32x4.load_slice(w, 24), std.simd.f32x4.load_slice(xs, 24)))
+                        let s3 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(w, 12), std.simd.f32x4.load_slice(xs, 12), std.simd.f32x4.mul(std.simd.f32x4.load_slice(w, 28), std.simd.f32x4.load_slice(xs, 28)))
+                        out_y.f[q * rch + c] = std.simd.f32x4.reduce_add((s0 + s1) + (s2 + s3))
+                        ph += j.down
+                        while ph >= j.up {
+                            ph -= j.up
+                            first += 1
+                        }
+                        continue
+                    }
+                    let v0 = std.simd.f32x4.splat(0.0f32)
+                    let v1 = std.simd.f32x4.splat(0.0f32)
+                    let v2 = std.simd.f32x4.splat(0.0f32)
+                    let v3 = std.simd.f32x4.splat(0.0f32)
+                    let i: u64 = 0
+                    while i + 16 <= taps {
+                        v0 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(bank, wb + i), std.simd.f32x4.load_slice(pl, at + i), v0)
+                        v1 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(bank, wb + i + 4), std.simd.f32x4.load_slice(pl, at + i + 4), v1)
+                        v2 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(bank, wb + i + 8), std.simd.f32x4.load_slice(pl, at + i + 8), v2)
+                        v3 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(bank, wb + i + 12), std.simd.f32x4.load_slice(pl, at + i + 12), v3)
+                        i += 16
+                    }
+                    while i + 4 <= taps {
+                        v0 = std.simd.f32x4.fma(std.simd.f32x4.load_slice(bank, wb + i), std.simd.f32x4.load_slice(pl, at + i), v0)
+                        i += 4
+                    }
+                    acc = std.simd.f32x4.reduce_add((v0 + v1) + (v2 + v3))
+                    while i < taps {
+                        acc = acc + bank[wb + i] * pl[at + i]
+                        i += 1
+                    }
+                } else {
+                    for i in 0..taps {
+                        let x = first + i.to_i64()
+                        if x >= lo_s && x < hi_s { acc = acc + bank[wb + i] * pl[(x - lo_s).to_u64()] }
+                    }
+                }
+                out_y.f[q * rch + c] = acc
+                // next output frame: advance the phase by `down`, carrying whole input frames
+                ph += j.down
+                while ph >= j.up {
+                    ph -= j.up
+                    first += 1
+                }
+            }
+        }
+    }
+    let work = out_y.fmt
+    let y1 = if rch < p.out_ch { remix(move out_y, p.out_ch, work) } else { out_y }
+    let part = empty_part()
+    // converted on a fixed 4096-frame output grid, so the result never depends on job sizes
+    let at: u64 = 0
+    if y1.fmt == Fmt.F32 && p.out_fmt == Fmt.S16 && p.codec == Codec.PcmS16 && p.out_ch >= 2 && p.container != "null" {
+        // convert_planar's rule fused with the s16 encoder, without intermediate buffers
+        let ch = p.out_ch
+        while at < m {
+            let len = std.num.min(4096 - (j.a + at) % 4096, m - at)
+            let bulk = len & 0xFFFFFFFFFFFFFFF0
+            let o0 = j.a + at
+            let wl = std.num.max(o0, p.skip)
+            let wh = std.num.min(o0 + len, p.skip + p.keep)
+            if wh > wl {
+                for f in wl..wh {
+                    let r = f - o0
+                    for c in 0..ch {
+                        let x = y1.f[(at + r) * ch + c]
+                        let v = if r < bulk {
+                            let y = x.to_f64() * 2147483648.0
+                            let t: i64 = if y.is_nan() { 0 } else if y >= 2147483647.0 { 2147483647 } else if y <= -2147483648.0 { -2147483648 } else { std.f64.trunc(y).to_i64() }
+                            (t >> 16).to_i32()
+                        } else { f32_to_s16_c(x) }
+                        part.out.push_u16_le((v & 65535).to_u16())
+                    }
+                }
+                part.frames += wh - wl
+            }
+            at += len
+        }
+        at = m
+    }
+    while at < m {
+        let len = std.num.min(4096 - (j.a + at) % 4096, m - at)
+        let y = convert_planar(y1.slice(at, at + len), p.out_fmt)
+        let o0 = j.a + at
+        let o1 = o0 + len
+        let wl = std.num.max(o0, p.skip)
+        let wh = std.num.min(o1, p.skip + p.keep)
+        if wh > wl {
+            if p.container != "null" { encode_into(mut part.out, p.codec, y.slice(wl - o0, wh - o0)) }
+            part.frames += wh - wl
+        }
+        at += len
+    }
+    part.hist = det.hist
+    part.has_hist = true
+    deliver(j, mut part)
+    part
+}
+
+pub fn run_job(j: Job) -> Part needs { std.os.Libc } {
+    if j.resample { return run_resample(j) }
+    match j.src {
+        Src.WavFile => run_wav(j),
+        Src.FlacRegion => run_flac(j),
+        Src.Pcm => fail_part("internal: Pcm jobs only resample"),
+    }
+}

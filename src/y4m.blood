@@ -1,0 +1,472 @@
+/// YUV4MPEG2 (Y4M) raw video in and out, with the `crop`, `hflip`, `vflip` and `scale` filters.
+namespace bav
+
+/// Planar 8-bit layouts: chroma subsampling shifts (`C420*`, `C422`, `C444`, `Cmono`).
+pub struct Layout {
+    pub tag: str,
+    pub hsub: u64,
+    pub vsub: u64,
+    pub planes: u64,
+}
+
+pub fn layout_of(tag: str) -> Layout fails { Bad } {
+    if tag == "420jpeg" || tag == "420" || tag == "420mpeg2" || tag == "420paldv" { Layout { tag: tag.clone(), hsub: 1, vsub: 1, planes: 3 } }
+    else if tag == "422" { Layout { tag: tag.clone(), hsub: 1, vsub: 0, planes: 3 } }
+    else if tag == "444" { Layout { tag: tag.clone(), hsub: 0, vsub: 0, planes: 3 } }
+    else if tag == "mono" { Layout { tag: tag.clone(), hsub: 0, vsub: 0, planes: 1 } }
+    else { fail Bad { msg: "unsupported Y4M colorspace C$tag (8-bit 420, 422, 444 and mono only)" } }
+}
+
+/// One frame: planes stored back to back.
+pub struct Picture {
+    pub w: u64,
+    pub h: u64,
+    pub planes: Vec<Vec<u8>>,
+}
+
+fn plane_w(l: Layout, w: u64, p: u64) -> u64 { if p == 0 { w } else { (w + (1u64 << l.hsub) - 1) >> l.hsub } }
+fn plane_h(l: Layout, h: u64, p: u64) -> u64 { if p == 0 { h } else { (h + (1u64 << l.vsub) - 1) >> l.vsub } }
+
+pub struct Y4mHeader {
+    pub w: u64,
+    pub h: u64,
+    /// everything after W/H/C, kept as written (frame rate, interlacing, aspect ratio)
+    pub rest: Vec<str>,
+    pub layout: Layout,
+    /// offset of the first frame
+    pub body: u64,
+}
+
+pub fn parse_y4m(d: [u8]) -> Y4mHeader fails { Bad } {
+    let nl: u64 = 0
+    while nl < d.len() && d[nl] != '\n' { nl += 1 }
+    if nl >= d.len() || nl < 10 || d[0..10] != std.bytes.of_str("YUV4MPEG2 ") { fail Bad { msg: "not a YUV4MPEG2 stream" } }
+    let line = std.text.from_utf8_lossy(d[10..nl])
+    let w: u64 = 0
+    let h: u64 = 0
+    let tag = "420jpeg"
+    let rest: Vec<str> = []
+    for t in line.split(" ") {
+        if t.is_empty() { continue }
+        let v = t[1..t.len()]
+        if t.starts_with("W") { w = parse_uint(v) catch { _ => { fail Bad { msg: "bad width" } } } }
+        else if t.starts_with("H") { h = parse_uint(v) catch { _ => { fail Bad { msg: "bad height" } } } }
+        else if t.starts_with("C") { tag = v.clone() }
+        else if t.starts_with("X") {}
+        else { rest.push(t.clone()) }
+    }
+    if w == 0 || h == 0 || w > 65536 || h > 65536 { fail Bad { msg: "bad Y4M frame size" } }
+    Y4mHeader { w, h, rest, layout: layout_of(tag)?, body: nl + 1 }
+}
+
+pub fn frame_bytes(l: Layout, w: u64, h: u64) -> u64 {
+    let n: u64 = 0
+    for p in 0..l.planes { n += plane_w(l, w, p) * plane_h(l, h, p) }
+    n
+}
+
+pub enum VFilter {
+    Crop(i64, i64, i64, i64),
+    Hflip,
+    Vflip,
+    Scale(u64, u64, bool),
+}
+
+fn int_arg(s: str) -> i64 fails { BadArg } { parse_uint(s)?.to_i64() }
+
+pub fn parse_vfilters(s: str) -> Vec<VFilter> fails { BadArg } {
+    let out: Vec<VFilter> = []
+    for item in s.split(",") {
+        let name = item.clone()
+        let args = ""
+        let eq = find_eq(item)
+        if eq >= 0 {
+            name = item[0..eq.to_u64()].clone()
+            args = item[eq.to_u64() + 1..item.len()].clone()
+        }
+        if name == "hflip" { out.push(VFilter.Hflip) }
+        else if name == "vflip" { out.push(VFilter.Vflip) }
+        else if name == "null" {}
+        else if name == "crop" {
+            let vals: Vec<i64> = [-1, -1, -1, -1]
+            let names = ["w", "h", "x", "y"]
+            let pos: u64 = 0
+            for part in args.split(":") {
+                let eq = find_eq(part)
+                if eq >= 0 {
+                    let at = eq.to_u64()
+                    let k = part[0..at]
+                    let v = int_arg(part[at + 1..part.len()])?
+                    let idx: u64 = if k == "w" || k == "out_w" { 0 } else if k == "h" || k == "out_h" { 1 } else if k == "x" { 2 } else if k == "y" { 3 } else { fail BadArg { msg: "crop: unknown option '$k'" } }
+                    vals[idx] = v
+                } else {
+                    if pos >= 4 { fail BadArg { msg: "crop: too many values" } }
+                    vals[pos] = int_arg(part)?
+                    pos += 1
+                }
+            }
+            let _ = names
+            out.push(VFilter.Crop(vals[0], vals[1], vals[2], vals[3]))
+        } else if name == "scale" {
+            let parts: Vec<str> = []
+            let bilinear = false
+            for part in args.split(":") {
+                if part.starts_with("flags=") {
+                    let f = part[6..part.len()]
+                    if f == "bilinear" || f == "fast_bilinear" { bilinear = true } else if f == "neighbor" { bilinear = false } else { fail BadArg { msg: "scale: flags must be neighbor or bilinear" } }
+                } else { parts.push(part.clone()) }
+            }
+            if parts.len() != 2 { fail BadArg { msg: "scale takes W:H" } }
+            out.push(VFilter.Scale(parse_uint(parts[0])?, parse_uint(parts[1])?, bilinear))
+        } else { fail BadArg { msg: "unsupported video filter '$name' (supported: crop, hflip, vflip, scale, null)" } }
+    }
+    out
+}
+
+/// The crop rectangle ffmpeg uses: sizes and offsets aligned to the chroma subsampling.
+fn crop_rect(w0: i64, h0: i64, x0: i64, y0: i64, l: Layout, pw: u64, ph: u64) -> (i64, i64, i64, i64) fails { BadArg } {
+    let hm = (1i64 << l.hsub.to_i64()) - 1
+    let vm = (1i64 << l.vsub.to_i64()) - 1
+    let w = (if w0 < 0 { pw.to_i64() } else { w0 }) & (0 - 1 - hm)
+    let h = (if h0 < 0 { ph.to_i64() } else { h0 }) & (0 - 1 - vm)
+    let x = (if x0 < 0 { (pw.to_i64() - w) / 2 } else { x0 }) & (0 - 1 - hm)
+    let y = (if y0 < 0 { (ph.to_i64() - h) / 2 } else { y0 }) & (0 - 1 - vm)
+    if w <= 0 || h <= 0 || x + w > pw.to_i64() || y + h > ph.to_i64() || x < 0 || y < 0 {
+        fail BadArg { msg: "crop: ${w}x$h at $x,$y does not fit in ${pw}x${ph}" }
+    }
+    (w, h, x, y)
+}
+
+fn apply_vfilter(f: VFilter, l: Layout, pic: Picture) -> Picture fails { BadArg } {
+    match f {
+        VFilter.Hflip => {
+            let out: Vec<Vec<u8>> = []
+            for p in 0..l.planes {
+                let pw = plane_w(l, pic.w, p)
+                let ph = plane_h(l, pic.h, p)
+                let src = pic.planes[p]
+                let dst: Vec<u8> = Vec.filled(pw * ph, 0u8)
+                for y in 0..ph { for x in 0..pw { dst[y * pw + x] = src[y * pw + (pw - 1 - x)] } }
+                out.push(dst)
+            }
+            Picture { w: pic.w, h: pic.h, planes: out }
+        },
+        VFilter.Vflip => {
+            let out: Vec<Vec<u8>> = []
+            for p in 0..l.planes {
+                let pw = plane_w(l, pic.w, p)
+                let ph = plane_h(l, pic.h, p)
+                let src = pic.planes[p]
+                let dst: Vec<u8> = Vec.filled(pw * ph, 0u8)
+                for y in 0..ph { for x in 0..pw { dst[y * pw + x] = src[(ph - 1 - y) * pw + x] } }
+                out.push(dst)
+            }
+            Picture { w: pic.w, h: pic.h, planes: out }
+        },
+        VFilter.Crop(w0, h0, x0, y0) => {
+            let (w, h, x, y) = crop_rect(w0, h0, x0, y0, l, pic.w, pic.h)?
+            let out: Vec<Vec<u8>> = []
+            for p in 0..l.planes {
+                let sw = plane_w(l, pic.w, p)
+                let pw = plane_w(l, w.to_u64(), p)
+                let ph = plane_h(l, h.to_u64(), p)
+                let px = if p == 0 { x.to_u64() } else { x.to_u64() >> l.hsub }
+                let py = if p == 0 { y.to_u64() } else { y.to_u64() >> l.vsub }
+                let src = pic.planes[p]
+                let dst: Vec<u8> = Vec.filled(pw * ph, 0u8)
+                for r in 0..ph { for q in 0..pw { dst[r * pw + q] = src[(py + r) * sw + px + q] } }
+                out.push(dst)
+            }
+            Picture { w: w.to_u64(), h: h.to_u64(), planes: out }
+        },
+        VFilter.Scale(w, h, bilinear) => {
+            if w == 0 || h == 0 { fail BadArg { msg: "scale: size must be positive" } }
+            let out: Vec<Vec<u8>> = []
+            for p in 0..l.planes {
+                let sw = plane_w(l, pic.w, p)
+                let sh = plane_h(l, pic.h, p)
+                let pw = plane_w(l, w, p)
+                let ph = plane_h(l, h, p)
+                let src = pic.planes[p]
+                let dst: Vec<u8> = Vec.filled(pw * ph, 0u8)
+                for r in 0..ph {
+                    // sample at pixel centres
+                    let fy = (r.to_f64() + 0.5) * sh.to_f64() / ph.to_f64() - 0.5
+                    for q in 0..pw {
+                        let fx = (q.to_f64() + 0.5) * sw.to_f64() / pw.to_f64() - 0.5
+                        if bilinear {
+                            let x0 = std.f64.floor(fx)
+                            let y0 = std.f64.floor(fy)
+                            let ax = fx - x0
+                            let ay = fy - y0
+                            let xa = clamp_i64(x0.to_i64(), 0, sw.to_i64() - 1).to_u64()
+                            let xb = clamp_i64(x0.to_i64() + 1, 0, sw.to_i64() - 1).to_u64()
+                            let ya = clamp_i64(y0.to_i64(), 0, sh.to_i64() - 1).to_u64()
+                            let yb = clamp_i64(y0.to_i64() + 1, 0, sh.to_i64() - 1).to_u64()
+                            let top = src[ya * sw + xa].to_f64() * (1.0 - ax) + src[ya * sw + xb].to_f64() * ax
+                            let bot = src[yb * sw + xa].to_f64() * (1.0 - ax) + src[yb * sw + xb].to_f64() * ax
+                            let v = std.f64.round(top * (1.0 - ay) + bot * ay)
+                            dst[r * pw + q] = clamp_i64(v.to_i64(), 0, 255).to_u8()
+                        } else {
+                            let sx = clamp_i64(std.f64.floor(fx + 0.5).to_i64(), 0, sw.to_i64() - 1).to_u64()
+                            let sy = clamp_i64(std.f64.floor(fy + 0.5).to_i64(), 0, sh.to_i64() - 1).to_u64()
+                            dst[r * pw + q] = src[sy * sw + sx]
+                        }
+                    }
+                }
+                out.push(dst)
+            }
+            Picture { w, h, planes: out }
+        },
+    }
+}
+
+/// A run of frames for one core. Frames are assumed to carry a bare `FRAME\n` header; a job that
+/// finds anything else reports it and the whole file is processed in one pass instead.
+pub struct VJob {
+    pub path: str,
+    pub layout: Layout,
+    pub w: u64,
+    pub h: u64,
+    pub fb: u64,
+    pub off: u64,
+    pub count: u64,
+    pub filters: Vec<VFilter>,
+    /// When set, the job writes its frames at byte `out_at` of `out_path` itself.
+    pub direct: bool,
+    pub out_path: str,
+    pub out_at: u64,
+}
+
+pub struct VPart {
+    pub out: std.bytes.Bytes,
+    pub w: u64,
+    pub h: u64,
+    pub error: str,
+    pub irregular: bool,
+}
+
+fn vpart_err(msg: str, irregular: bool) -> VPart {
+    VPart { out: std.bytes.Bytes.with_capacity(0), w: 0, h: 0, error: msg.clone(), irregular }
+}
+
+/// Filters one decoded frame and appends it (with its `FRAME` line) to `out`.
+fn frame_out(l: Layout, w: u64, h: u64, d: [u8], at: u64, fs: Vec<VFilter>, mut out: std.bytes.Bytes) -> (u64, u64) fails { BadArg } {
+    if fs.len() == 1 {
+        // a lone crop or vertical flip is a row copy straight from the input
+        match fs[0] {
+            VFilter.Crop(w0, h0, x0, y0) => {
+                let (cw, ch, cx, cy) = crop_rect(w0, h0, x0, y0, l, w, h)?
+                out.push_str("FRAME\n")
+                let off = at
+                for p in 0..l.planes {
+                    let sw = plane_w(l, w, p)
+                    let pw = plane_w(l, cw.to_u64(), p)
+                    let ph = plane_h(l, ch.to_u64(), p)
+                    let px = if p == 0 { cx.to_u64() } else { cx.to_u64() >> l.hsub }
+                    let py = if p == 0 { cy.to_u64() } else { cy.to_u64() >> l.vsub }
+                    for r in 0..ph {
+                        let s0 = off + (py + r) * sw + px
+                        out.push_bytes(d[s0..s0 + pw])
+                    }
+                    off += sw * plane_h(l, h, p)
+                }
+                return (cw.to_u64(), ch.to_u64())
+            },
+            VFilter.Hflip => {
+                out.push_str("FRAME\n")
+                let off = at
+                for p in 0..l.planes {
+                    let pw = plane_w(l, w, p)
+                    let ph = plane_h(l, h, p)
+                    let row: Vec<u8> = Vec.filled(pw, 0u8)
+                    for r in 0..ph {
+                        let src = d[off + r * pw..off + (r + 1) * pw]
+                        for x in 0..pw { row[x] = src[pw - 1 - x] }
+                        out.push_bytes(row.view_of())
+                    }
+                    off += pw * ph
+                }
+                return (w, h)
+            },
+            VFilter.Vflip => {
+                out.push_str("FRAME\n")
+                let off = at
+                for p in 0..l.planes {
+                    let pw = plane_w(l, w, p)
+                    let ph = plane_h(l, h, p)
+                    for r in 0..ph {
+                        let s0 = off + (ph - 1 - r) * pw
+                        out.push_bytes(d[s0..s0 + pw])
+                    }
+                    off += pw * ph
+                }
+                return (w, h)
+            },
+            _ => {},
+        }
+    }
+    let planes: Vec<Vec<u8>> = []
+    let off = at
+    for p in 0..l.planes {
+        let n = plane_w(l, w, p) * plane_h(l, h, p)
+        planes.push(std.slice.to_vec(d[off..off + n]))
+        off += n
+    }
+    let pic = Picture { w, h, planes }
+    for f in fs { pic = apply_vfilter(f, l, pic)? }
+    out.push_str("FRAME\n")
+    for p in 0..l.planes { out.push_bytes(pic.planes[p].view_of()) }
+    (pic.w, pic.h)
+}
+
+pub fn run_vjob(j: VJob) -> VPart needs { std.os.Libc } {
+    let stride = j.fb + 6
+    let d = match pread_all(j.path, j.off, j.count * stride) {
+        .Ok(v) => v,
+        .Err(e) => { return vpart_err(e, false) },
+    }
+    if d.len() < j.count * stride { return vpart_err("", true) }
+    let part = VPart { out: std.bytes.Bytes.with_capacity(j.count * stride), w: j.w, h: j.h, error: "", irregular: false }
+    for k in 0..j.count {
+        let at = k * stride
+        if d[at..at + 6] != std.bytes.of_str("FRAME\n") { return vpart_err("", true) }
+        let r = try frame_out(j.layout, j.w, j.h, d, at + 6, j.filters, mut part.out)
+        match r {
+            .Ok((w, h)) => {
+                part.w = w
+                part.h = h
+            },
+            .Err(e) => { return vpart_err(e.msg, false) },
+        }
+    }
+    if j.direct && part.out.len() > 0 {
+        let e = pwrite_all(j.path_out(), j.out_at, part.out.view_of())
+        if !e.is_empty() { return vpart_err(e, false) }
+        part.out = std.bytes.Bytes.with_capacity(0)
+    }
+    part
+}
+
+fn VJob.path_out(j: VJob) -> str { j.out_path.clone() }
+
+/// Picture size after the filter chain (each filter's own size rule).
+fn out_size(fs: Vec<VFilter>, l: Layout, w0: u64, h0: u64) -> (u64, u64) fails { BadArg } {
+    let w = w0
+    let h = h0
+    for f in fs {
+        match f {
+            VFilter.Crop(a, b, x, y) => {
+                let (cw, ch, _, _) = crop_rect(a, b, x, y, l, w, h)?
+                w = cw.to_u64()
+                h = ch.to_u64()
+            },
+            VFilter.Scale(sw, sh, _) => {
+                if sw == 0 || sh == 0 { fail BadArg { msg: "scale: size must be positive" } }
+                w = sw
+                h = sh
+            },
+            _ => {},
+        }
+    }
+    (w, h)
+}
+
+fn y4m_header(hd: Y4mHeader, w: u64, h: u64) -> str {
+    let s = "YUV4MPEG2 W$w H$h"
+    for t in hd.rest { s = "$s $t" }
+    "$s C${hd.layout.tag}\n"
+}
+
+pub fn run_video(c: Cli) needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, Bad, BadArg } {
+    if c.in_ss >= 0 || c.out_ss >= 0 || c.in_t >= 0 || c.out_t >= 0 { fail BadArg { msg: "-ss/-t are audio-only here; use -frames:v for video" } }
+    if !c.af.is_empty() { fail BadArg { msg: "Y4M has no audio" } }
+    let st = std.sys.Fs.stat(c.input)?
+    let fd = std.sys.Fs.open(c.input, std.sys.OpenHow.Read)?
+    let head = std.bytes.Bytes.with_capacity(65536)
+    let r = try std.sys.Fs.read_at(fd, 0, 65536, mut head)
+    std.sys.Fs.close_quiet(move fd)
+    let _ = r?
+    let hd = parse_y4m(head.view_of())?
+    let l = hd.layout.clone()
+    let fs = if c.vf.is_empty() { [] } else { parse_vfilters(c.vf)? }
+    let fb = frame_bytes(l, hd.w, hd.h)
+    let o = Output.new(c.output, "null", Codec.PcmS16, Fmt.S16, 1, 44100)?
+    o.container = if c.format == "null" { "null" } else { "y4m" }
+    // frames on the regular `FRAME\n` grid
+    let stride = fb + 6
+    let avail = (st.len - std.num.min(hd.body, st.len)) / stride
+    let total = if c.frames_v >= 0 { std.num.min(avail, c.frames_v.to_u64()) } else { avail }
+    let per = std.num.max(8388608 / stride, 1)
+    // to a regular file every job writes its own frames at their final offset
+    let direct = o.container != "null" && c.output != "-" && !c.output.starts_with("pipe:")
+    let (ow, oh) = out_size(fs, l, hd.w, hd.h)?
+    let ostride = frame_bytes(l, ow, oh) + 6
+    let ohdr = y4m_header(hd, ow, oh)
+    let wrote_header = false
+    if direct {
+        o.buf.push_str(ohdr)
+        o.flush(true)?
+        wrote_header = true
+    }
+    let hlen = std.bytes.of_str(ohdr).len()
+    let jobs: Vec<VJob> = []
+    let f: u64 = 0
+    while f < total {
+        let n = std.num.min(per, total - f)
+        jobs.push(VJob { path: c.input.clone(), layout: l.clone(), w: hd.w, h: hd.h, fb, off: hd.body + f * stride, count: n, filters: fs.clone(),
+                         direct, out_path: c.output.clone(), out_at: hlen + f * ostride })
+        f += n
+    }
+    let width = std.num.max(std.tasks.Tasks.width(), 1)
+    let at: u64 = 0
+    let irregular = false
+    while at < jobs.len() && !irregular {
+        let batch: Vec<VJob> = []
+        let stop = std.num.min(at + width * 2, jobs.len())
+        for k in at..stop { batch.push(jobs[k].clone()) }
+        let parts = std.tasks.par_map_dynamic(batch, 1, run_vjob)
+        for part in parts {
+            if part.irregular { irregular = true; break }
+            if !part.error.is_empty() { fail BadArg { msg: part.error.clone() } }
+            if !wrote_header {
+                o.buf.push_str(y4m_header(hd, part.w, part.h))
+                wrote_header = true
+            }
+            o.emit(part.out)?
+        }
+        at = stop
+    }
+    if irregular {
+        // frame headers with parameters: one sequential pass over the whole file
+        o.buf.clear()
+        o.started = false
+        wrote_header = false
+        let data = read_file(c.input)?
+        let d = data.view_of()
+        let pos = hd.body
+        let count: i64 = 0
+        while pos < d.len() {
+            if c.frames_v >= 0 && count >= c.frames_v { break }
+            if pos + 5 > d.len() || d[pos..pos + 5] != std.bytes.of_str("FRAME") { fail Bad { msg: "bad Y4M frame marker" } }
+            let e = pos
+            while e < d.len() && d[e] != '\n' { e += 1 }
+            if e + 1 + fb > d.len() { fail Bad { msg: "truncated Y4M frame" } }
+            let tmp = std.bytes.Bytes.with_capacity(fb + 6)
+            let (w, h) = frame_out(l, hd.w, hd.h, d, e + 1, fs, mut tmp)?
+            if !wrote_header {
+                o.buf.push_str(y4m_header(hd, w, h))
+                wrote_header = true
+            }
+            o.buf.push_bytes(tmp.view_of())
+            o.flush(false)?
+            pos = e + 1 + fb
+            count += 1
+        }
+    }
+    if !wrote_header {
+        // no frames: the header alone, with the filtered size
+        o.buf.push_str(ohdr)
+    }
+    o.flush(true)?
+}

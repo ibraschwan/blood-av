@@ -1,0 +1,96 @@
+/// ffmpeg time durations: `[-][HH:]MM:SS[.m...]` or `[-]S+[.m...][s|ms|us]`.
+namespace bav
+
+@derive(Show)
+pub struct BadArg { pub msg: str }
+
+/// Parses a duration into microseconds (digits past the sixth decimal are dropped).
+pub fn parse_duration(s: str) -> i64 fails { BadArg } {
+    let b: [u8] = s
+    let n = b.len()
+    if n == 0 { fail BadArg { msg: "empty duration" } }
+    let neg = b[0] == '-'
+    let at: u64 = if neg { 1 } else { 0 }
+    // integer fields separated by ':'
+    let fields: Vec<i64> = []
+    let cur: i64 = 0
+    let digits: u64 = 0
+    while at < n && ((b[at] >= '0' && b[at] <= '9') || b[at] == ':') {
+        if b[at] == ':' {
+            if digits == 0 { fail BadArg { msg: "invalid duration '$s'" } }
+            fields.push(cur)
+            cur = 0
+            digits = 0
+        } else {
+            if digits > 15 { fail BadArg { msg: "invalid duration '$s'" } }
+            cur = cur * 10 + (b[at] - '0').to_i64()
+            digits += 1
+        }
+        at += 1
+    }
+    fields.push(cur)
+    let frac: i64 = 0
+    let had_frac = false
+    if at < n && b[at] == '.' {
+        at += 1
+        let scale: i64 = 100000
+        while at < n && b[at] >= '0' && b[at] <= '9' {
+            frac = frac + (b[at] - '0').to_i64() * scale
+            scale = scale / 10
+            at += 1
+            had_frac = true
+        }
+    }
+    if digits == 0 && !had_frac { fail BadArg { msg: "invalid duration '$s'" } }
+    let unit: i64 = 1000000
+    if fields.len() == 1 && at < n {
+        let rest = b[at..n]
+        if rest == std.bytes.of_str("s") { unit = 1000000 }
+        else if rest == std.bytes.of_str("ms") { unit = 1000 }
+        else if rest == std.bytes.of_str("us") { unit = 1 }
+        else { fail BadArg { msg: "invalid duration '$s'" } }
+        at = n
+    }
+    if at != n || fields.len() > 3 { fail BadArg { msg: "invalid duration '$s'" } }
+    let secs: i64 = 0
+    for f in fields { secs = secs * 60 + f }
+    if fields.len() > 1 {
+        // minutes and seconds fields must be below 60 except the first
+        for k in 1..fields.len() { if fields[k] > 59 { fail BadArg { msg: "invalid duration '$s'" } } }
+    }
+    let us = if unit == 1000000 { secs * 1000000 + frac } else { secs * unit + frac * unit / 1000000 }
+    if neg { 0 - us } else { us }
+}
+
+/// `us × rate / 10^6`, rounded to nearest with ties away from zero (`av_rescale`).
+pub fn us_to_samples(us: i64, rate: u64) -> u64 {
+    if us <= 0 { return 0 }
+    ((us.to_u64() * rate) + 500000) / 1000000
+}
+
+/// Parses a decimal number with an optional `dB` suffix (converted to a linear factor).
+pub fn parse_gain(s: str) -> f64 fails { BadArg } {
+    let b: [u8] = s
+    if b.len() > 2 && (b[b.len() - 2..b.len()] == std.bytes.of_str("dB") || b[b.len() - 2..b.len()] == std.bytes.of_str("db")) {
+        let db = std.num.parse_f64_bytes(b[0..b.len() - 2]) catch { _ => { fail BadArg { msg: "invalid number '$s'" } } }
+        return std.f64.pow(10.0, db / 20.0)
+    }
+    parse_number(s)?
+}
+
+/// A plain decimal number (`-1.5`, `0.25`, `3`, `1e-3`).
+pub fn parse_number(s: str) -> f64 fails { BadArg } {
+    std.num.parse_f64(s) catch { _ => { fail BadArg { msg: "invalid number '$s'" } } }
+}
+
+/// A non-negative integer.
+pub fn parse_uint(s: str) -> u64 fails { BadArg } {
+    let b: [u8] = s
+    if b.len() == 0 || b.len() > 18 { fail BadArg { msg: "invalid integer '$s'" } }
+    let v: u64 = 0
+    for c in b {
+        if c < '0' || c > '9' { fail BadArg { msg: "invalid integer '$s'" } }
+        v = v * 10 + (c - '0').to_u64()
+    }
+    v
+}

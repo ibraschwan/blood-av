@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Writes the benchmark inputs with ffmpeg's own signal generators (deterministic).
+
+  s16.wav   1 h stereo 44.1 kHz 16-bit: two tone mixes under a slow envelope plus seeded noise
+  f32.wav   the same signal as 32-bit float, 10 % louder so some samples exceed ±1.0 (clipping path)
+  s16.flac  s16.wav encoded by ffmpeg's FLAC encoder (default level 5)
+  v720.y4m  20 s of 1280x720 30 fps 4:2:0 testsrc2 (600 frames, 830 MB)
+
+Usage: generate-data DIR [--minutes N]   (existing files are kept)"""
+import argparse
+import os
+import subprocess
+
+EXPR = ("{g}*(0.5+0.5*sin(2*PI*t/7.3))*(0.6*sin(2*PI*220*t)+0.25*sin(2*PI*331.7*t))+{g}*0.1*(2*random(0)-1)|"
+        "{g}*(0.5+0.5*sin(2*PI*t/5.1))*(0.6*sin(2*PI*330*t)+0.25*sin(2*PI*447.1*t))+{g}*0.1*(2*random(1)-1)")
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *args], check=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir")
+    ap.add_argument("--minutes", type=int, default=60)
+    a = ap.parse_args()
+    os.makedirs(a.dir, exist_ok=True)
+    d = lambda n: os.path.join(a.dir, n)  # noqa: E731
+    secs = a.minutes * 60
+    jobs = [
+        ("s16.wav", lambda o: ff("-f", "lavfi", "-i", f"aevalsrc={EXPR.format(g=0.9)}:s=44100:d={secs}", "-c:a", "pcm_s16le", o)),
+        ("f32.wav", lambda o: ff("-f", "lavfi", "-i", f"aevalsrc={EXPR.format(g=1.1)}:s=44100:d={secs}", "-c:a", "pcm_f32le", o)),
+        ("s16.flac", lambda o: ff("-i", d("s16.wav"), o)),
+        ("v720.y4m", lambda o: ff("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=20", "-pix_fmt", "yuv420p", "-f", "yuv4mpegpipe", o)),
+    ]
+    for name, make in jobs:
+        out = d(name)
+        if os.path.exists(out):
+            continue
+        tmp = out + ".tmp" + os.path.splitext(name)[1]
+        print(f"generating {name} ...", flush=True)
+        make(tmp)
+        os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    main()
