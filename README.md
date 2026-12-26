@@ -1,6 +1,6 @@
-# blood-av
+# blood-av: an ffmpeg alternative written in Blood
 
-`bav` is a small media converter written in [Blood](https://github.com/anomalyco/blood). It takes ffmpeg's command line for a useful subset of ffmpeg's work, gives the same output, and splits long files across every core.
+`bav` is an ffmpeg alternative for audio and raw video, written in [Blood](https://github.com/anomalyco/blood). You use it the way you use ffmpeg: it takes the same command line and gives the same output, and on long files it splits the work across every core.
 
 ```sh
 bav -i talk.flac -ar 48000 -ac 1 talk.wav
@@ -9,7 +9,7 @@ bav -i song.wav -af volumedetect -f null -
 bav -i clip.y4m -vf "crop=640:360:0:0,hflip,scale=320:180" small.y4m
 ```
 
-`bav` is not a replacement for ffmpeg. It covers PCM WAV, FLAC and uncompressed Y4M video. For the cases below, its output matches ffmpeg 9.0.2's sample for sample. On a 1-hour stereo file it was 1.1–3.1× faster than ffmpeg in 11 of the 13 measured cases, and level with or slower than it in the other two (see [Speed](#speed)).
+It is an alternative for the formats it covers, not for all of ffmpeg: PCM WAV, FLAC and uncompressed Y4M video, with no MP3, AAC, Opus, H.264 or other compressed codecs. Within that scope its output matches ffmpeg 9.0.2's sample for sample, apart from resampling and scaling, which use their own algorithms (see [Where it differs](#where-it-differs)). On a 1-hour stereo file it was 1.1–3.1× faster than ffmpeg in 11 of the 13 measured cases, and level with or slower than it in the other two (see [Speed](#speed)).
 
 ## What it does
 
